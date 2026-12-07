@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas — Personal OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <div class="brand-title">Atlas</div>
+          <div class="brand-sub">Personal OS · v0.4</div>
+        </div>
+      </div>
+
+      <nav class="nav-groups">
+        <div class="nav-label">Central</div>
+        <button class="nav-item active" data-view="hub-view">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Calendário &amp; Visão Geral</span>
+        </button>
+
+        <div class="nav-label">Gestão &amp; Rotina</div>
+        <button class="nav-item" data-view="finance-view">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Financeiro</span>
+        </button>
+        <button class="nav-item" data-view="vehicles-view">
+          <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2h-2l2 5h-6l-2-3H5"/><path d="M9 17.5h6l2.5-6.5"/></svg>
+          <span>Veículos</span>
+        </button>
+        <button class="nav-item" data-view="studies-view">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Estudos</span>
+        </button>
+        <button class="nav-item" data-view="people-view">
+          <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Pessoas</span>
+        </button>
+        <button class="nav-item" data-view="notes-view">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Anotações</span>
+        </button>
+
+        <div class="nav-label">Saúde &amp; Autocuidado</div>
+        <button class="nav-item" data-view="gym-view">
+          <svg viewBox="0 0 24 24"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg>
+          <span>Academia</span>
+        </button>
+        <button class="nav-item" data-view="habits-view">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Hábitos</span>
+        </button>
+        <button class="nav-item" data-view="skin-view">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="13.5" r="1"/><path d="M9 16c1 .7 2 .7 3 .7s2 0 3-.7"/></svg>
+          <span>Pele &amp; Skincare</span>
+        </button>
+        <button class="nav-item" data-view="hair-view">
+          <svg viewBox="0 0 24 24"><path d="M12 3c4 0 7 3 7 7 0 5-3 9-7 11-4-2-7-6-7-11 0-4 3-7 7-7z"/><path d="M12 7v8"/></svg>
+          <span>Cabelo</span>
+        </button>
+      </nav>
+
+      <details class="sidebar-private">
+        <summary>
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Pessoal / Privado</span>
+        </summary>
+        <button class="nav-item" data-view="cycle-view">
+          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          <span>Ciclo Menstrual</span>
+        </button>
+      </details>
+    </aside>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="main-content">
+      <div id="error-banner" class="error-banner hidden"></div>
+
+      <!-- ==================== 1. CALENDÁRIO UNIFICADO (SEM SCROLL NO DESKTOP) ==================== -->
+      <section id="hub-view" class="view active">
+        <header class="page-header">
+          <div>
+            <h1>Calendário &amp; Visão Geral</h1>
+            <p class="subtitle" id="today-pretty-date"></p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-icon" id="hub-prev-month" type="button">&larr;</button>
+            <span id="hub-month-label" class="month-label"></span>
+            <button class="btn-icon" id="hub-next-month" type="button">&rarr;</button>
+            <button class="btn-secondary" id="hub-today-btn" type="button">Hoje</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card" data-jump="finance-view">
+            <span class="kpi-label">Contas &amp; Vencimentos</span>
+            <strong class="kpi-value" id="kpi-due">0</strong>
+            <span class="kpi-sub" id="kpi-due-sub">Nenhuma conta próxima</span>
+          </div>
+          <div class="kpi-card" data-jump="vehicles-view">
+            <span class="kpi-label">Veículos</span>
+            <strong class="kpi-value" id="kpi-vehicles">—</strong>
+            <span class="kpi-sub" id="kpi-vehicles-sub">Nenhum veículo cadastrado</span>
+          </div>
+          <div class="kpi-card" data-jump="habits-view">
+            <span class="kpi-label">Hábitos Hoje</span>
+            <strong class="kpi-value" id="kpi-habits">0/0</strong>
+            <span class="kpi-sub" id="kpi-habits-sub">Sem hábitos ainda</span>
+          </div>
+          <div class="kpi-card" data-jump="skin-view">
+            <span class="kpi-label">Pele &amp; Espinhas</span>
+            <strong class="kpi-value" id="kpi-skin">0</strong>
+            <span class="kpi-sub" id="kpi-skin-sub">Últimos 30d: 0</span>
+          </div>
+        </div>
+
+        <div class="hub-bento">
+          <div class="hub-left">
+            <div class="panel hub-cal-panel">
+              <div class="panel-header">
+                <h2>Visão Mensal</h2>
+                <div class="legend">
+                  <span><i class="dot dot-amber"></i>Contas / Fatura</span>
+                  <span><i class="dot dot-sky"></i>Veículos</span>
+                  <span><i class="dot dot-sage"></i>Hábitos</span>
+                  <span><i class="dot dot-coral"></i>Pele</span>
+                  <span><i class="dot dot-violet"></i>Cabelo</span>
+                </div>
+              </div>
+              <div class="cal-weekdays">
+                <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+              </div>
+              <div id="hub-calendar" class="cal-grid"></div>
+            </div>
+
+            <div class="panel hub-insights-panel">
+              <div class="panel-header">
+                <h2>Alertas &amp; Padrões</h2>
+                <span class="muted small">Automático</span>
+              </div>
+              <div id="insights-grid" class="grid-three"></div>
+            </div>
+          </div>
+
+          <div class="panel hub-right">
+            <div class="panel-header">
+              <h2 id="day-panel-title">Painel do Dia</h2>
+              <span class="pill pill-neutral" id="day-panel-status">Sem pendências</span>
+            </div>
+
+            <div class="water-box">
+              <div class="item-top">
+                <span class="small"><strong>Água</strong> · <span id="ctx-water-label">0 / 2000 ml</span></span>
+                <div class="water-actions">
+                  <button class="btn-chip" type="button" data-add-water="250">+250</button>
+                  <button class="btn-chip" type="button" data-add-water="500">+500</button>
+                  <button class="btn-chip" type="button" data-add-water="-250">-250</button>
+                </div>
+              </div>
+              <div class="progress-track"><div id="ctx-water-bar" class="progress-fill" style="width:0%"></div></div>
+            </div>
+
+            <form id="day-context-form" class="form-grid" style="margin-top:9px; gap:8px;">
+              <div class="row-3">
+                <div>
+                  <label for="ctx-sleep">Sono (h)</label>
+                  <input type="number" step="0.5" min="0" max="24" id="ctx-sleep" placeholder="7.5" />
+                </div>
+                <div>
+                  <label for="ctx-energy">Energia (1-5)</label>
+                  <input type="number" min="1" max="5" id="ctx-energy" placeholder="1-5" />
+                </div>
+                <div>
+                  <label for="ctx-mood">Humor (1-5)</label>
+                  <input type="number" min="1" max="5" id="ctx-mood" placeholder="1-5" />
+                </div>
+              </div>
+
+              <div class="row-2">
+                <label class="toggle-box">
+                  <input type="checkbox" id="ctx-skincare-am" />
+                  <span>Skincare Manhã</span>
+                </label>
+                <label class="toggle-box">
+                  <input type="checkbox" id="ctx-skincare-pm" />
+                  <span>Skincare Noite</span>
+                </label>
+              </div>
+
+              <button type="submit" class="btn-secondary">Salvar Contexto</button>
+            </form>
+
+            <hr class="sep" />
+            <h3>Resumo &amp; Vencimentos do Dia</h3>
+            <div id="day-panel-summary" class="stack hub-day-scroll"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== HÁBITOS (REFORMADO) ==================== -->
+      <section id="habits-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Hábitos &amp; Check-ins</h1>
+            <p class="subtitle">Construir, evitar ou metas numéricas — consistência real sem punição.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-icon" id="habit-prev-day" type="button">&larr;</button>
+            <input type="date" id="habit-date" />
+            <button class="btn-icon" id="habit-next-day" type="button">&rarr;</button>
+            <button class="btn-secondary" id="habit-today-btn" type="button">Hoje</button>
+            <button class="btn-secondary" id="hab-open-checkin-modal" type="button">+ Check-in</button>
+            <button class="btn-primary" id="hab-open-new-modal" type="button">+ Novo Hábito</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid kpi-3">
+          <div class="kpi-card">
+            <span class="kpi-label">Cumpridos no Dia</span>
+            <strong class="kpi-value" id="hab-kpi-today">0/0</strong>
+            <span class="kpi-sub" id="hab-kpi-today-sub">Sem hábitos cadastrados</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Consistência (14d)</span>
+            <strong class="kpi-value val-pos" id="hab-kpi-rate">0%</strong>
+            <span class="kpi-sub" id="hab-kpi-rate-sub">Média geral dos hábitos ativos</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Check-ins Registrados</span>
+            <strong class="kpi-value" id="hab-kpi-logs">0</strong>
+            <span class="kpi-sub" id="hab-kpi-logs-sub">Com gatilhos e observações</span>
+          </div>
+        </div>
+
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="subtabs">
+            <button class="subtab-btn active" data-hab-tab="hab-tab-list">Meus Hábitos (Grade 14d)</button>
+            <button class="subtab-btn" data-hab-tab="hab-tab-history">Histórico de Check-ins</button>
+          </div>
+          <span class="muted small" id="habit-date-label"></span>
+        </div>
+
+        <div id="hab-tab-list" class="subtab-panel active">
+          <div class="panel">
+            <div id="habits-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div id="hab-tab-history" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Check-ins &amp; Gatilhos</h2>
+              <div class="fin-filters">
+                <select id="hab-filter-habit" style="width:180px;"><option value="">Todos os hábitos</option></select>
+                <select id="hab-filter-status" style="width:140px;">
+                  <option value="">Todos resultados</option>
+                  <option value="completed">Cumprido</option>
+                  <option value="partial">Parcial</option>
+                  <option value="failed">Quebrei</option>
+                </select>
+              </div>
+            </div>
+            <div id="habit-logs-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PELE & SKINCARE (REFORMADO) ==================== -->
+      <section id="skin-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Pele &amp; Skincare</h1>
+            <p class="subtitle">Espinhas com foto local, rotina diária e sua prateleira exclusiva de produtos de rosto.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-secondary" id="skin-open-prod-modal" type="button">+ Produto de Rosto</button>
+            <button class="btn-primary" id="skin-open-entry-modal" type="button">+ Registrar Espinha</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Espinhas Ativas</span>
+            <strong class="kpi-value" id="skin-kpi-active">0</strong>
+            <span class="kpi-sub" id="skin-kpi-active-sub">Nenhuma ativa agora</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Últimos 30 dias</span>
+            <strong class="kpi-value" id="skin-kpi-30d">0</strong>
+            <span class="kpi-sub" id="skin-kpi-30d-sub">Região frequente: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Média Cicatrização</span>
+            <strong class="kpi-value" id="skin-kpi-heal">—</strong>
+            <span class="kpi-sub" id="skin-kpi-heal-sub">Marque como resolvida para calcular</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Skincare Hoje</span>
+            <strong class="kpi-value" id="skin-kpi-routine">—</strong>
+            <span class="kpi-sub" id="skin-kpi-routine-sub">Manhã / Noite</span>
+          </div>
+        </div>
+
+        <div class="subtabs">
+          <button class="subtab-btn active" data-skin-tab="skin-tab-overview">Rotina &amp; Espinhas</button>
+          <button class="subtab-btn" data-skin-tab="skin-tab-products">Meus Produtos de Rosto</button>
+        </div>
+
+        <!-- SUB-ABA 1: ROTINA & ESPINHAS -->
+        <div id="skin-tab-overview" class="subtab-panel active">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Check-in da Pele</h2>
+              <span class="muted small">Data selecionada: <strong id="skin-ctx-date-label"></strong></span>
+            </div>
+            <form id="skin-routine-form" class="form-grid">
+              <div class="routine-strip">
+                <div>
+                  <label for="skin-oiliness">Oleosidade</label>
+                  <select id="skin-oiliness">
+                    <option value="">Não informado</option>
+                    <option value="baixa">Baixa / Seca</option>
+                    <option value="media">Média / Normal</option>
+                    <option value="alta">Alta / Oleosa</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="skin-sensitivity">Sensibilidade</label>
+                  <select id="skin-sensitivity">
+                    <option value="">Não informado</option>
+                    <option value="baixa">Normal</option>
+                    <option value="media">Levemente sensível</option>
+                    <option value="alta">Irritada / Sensível</option>
+                  </select>
+                </div>
+                <label class="toggle-box"><input type="checkbox" id="skin-am-check" /><span>Rotina Manhã</span></label>
+                <label class="toggle-box"><input type="checkbox" id="skin-pm-check" /><span>Rotina Noite</span></label>
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <input type="text" id="skin-routine-notes" placeholder="Ativos ou produtos usados hoje..." style="flex:1; min-width:220px;" />
+                <button type="submit" class="btn-secondary">Salvar Check-in da Pele</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Histórico de Espinhas</h2>
+              <div class="fin-filters">
+                <select id="skin-filter-status" style="width:160px;">
+                  <option value="">Todos status</option>
+                  <option value="active">Somente ativas</option>
+                  <option value="nova">Nova</option>
+                  <option value="inflamada">Inflamada</option>
+                  <option value="cicatrizando">Cicatrizando</option>
+                  <option value="resolvida">Resolvida</option>
+                </select>
+              </div>
+            </div>
+            <div id="skin-list" class="stack"></div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 2: PRATELEIRA EXCLUSIVA DE ROSTO -->
+        <div id="skin-tab-products" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Prateleira de Skincare (Rosto)</h2>
+              <div class="fin-filters">
+                <select id="skin-prod-filter-slot" style="width:155px;">
+                  <option value="">Todos turnos</option>
+                  <option value="Manhã">Manhã</option>
+                  <option value="Noite">Noite</option>
+                  <option value="Manhã e Noite">Manhã e Noite</option>
+                  <option value="Pontual / Semanal">Pontual / Semanal</option>
+                </select>
+                <select id="skin-prod-filter-status" style="width:145px;">
+                  <option value="">Todos status</option>
+                  <option value="aprovado">Aprovado</option>
+                  <option value="em_teste">Em teste</option>
+                  <option value="reprovado">Deu reação</option>
+                </select>
+              </div>
+            </div>
+            <div id="skin-products-shelf" class="shelf-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. CICLO MENSTRUAL ==================== -->
+      <section id="cycle-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Ciclo Menstrual</h1>
+            <p class="subtitle">Calendário visual e registro dia a dia de fluxo, cólica, sintomas e previsão.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-icon" id="cycle-prev-month" type="button">&larr;</button>
+            <span id="cycle-month-label" class="month-label"></span>
+            <button class="btn-icon" id="cycle-next-month" type="button">&rarr;</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid" id="cycle-kpis"></div>
+
+        <div class="hub-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Calendário do Ciclo</h2>
+              <div class="legend">
+                <span><i class="dot dot-rose"></i>Fluxo real</span>
+                <span><i class="dot dot-dashed"></i>Previsão</span>
+                <span><i class="dot dot-amber"></i>Escape</span>
+              </div>
+            </div>
+            <div class="cal-weekdays">
+              <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+            </div>
+            <div id="cycle-calendar" class="cal-grid"></div>
+
+            <hr class="sep" />
+            <h3>Histórico de Ciclos Detectados</h3>
+            <div id="cycle-periods-list" class="stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 id="cycle-day-title">Registro do Dia</h2>
+              <button class="btn-delete" id="cycle-clear-day-btn" type="button">Limpar dia</button>
+            </div>
+
+            <form id="cycle-day-form" class="form-grid">
+              <div class="row-2">
+                <div>
+                  <label for="cycle-day-flow">Fluxo neste dia</label>
+                  <select id="cycle-day-flow">
+                    <option value="none">Sem fluxo</option>
+                    <option value="spotting">Escape</option>
+                    <option value="light">Leve</option>
+                    <option value="moderate">Moderado</option>
+                    <option value="heavy">Intenso</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="cycle-day-cramp">Cólica (0 = nenhuma, 3 = forte)</label>
+                  <select id="cycle-day-cramp">
+                    <option value="0">0 — Sem cólica</option>
+                    <option value="1">1 — Leve</option>
+                    <option value="2">2 — Moderada</option>
+                    <option value="3">3 — Forte</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="cycle-day-symptoms">Sintomas</label>
+                <input type="text" id="cycle-day-symptoms" placeholder="Clique nos atalhos ou digite" />
+                <div class="quick-chips">
+                  <button type="button" class="chip" data-symptom="Inchaço">+ Inchaço</button>
+                  <button type="button" class="chip" data-symptom="Espinhas">+ Espinhas</button>
+                  <button type="button" class="chip" data-symptom="Dor de cabeça">+ Dor de cabeça</button>
+                  <button type="button" class="chip" data-symptom="Cansaço">+ Cansaço</button>
+                  <button type="button" class="chip" data-symptom="Vontade de doce">+ Vontade de doce</button>
+                  <button type="button" class="chip" data-symptom="Sensibilidade">+ Sensibilidade</button>
+                  <button type="button" class="chip" data-symptom="Irritabilidade">+ Irritabilidade</button>
+                </div>
+              </div>
+              <div class="row-2">
+                <div>
+                  <label for="cycle-day-mood">Humor</label>
+                  <input type="text" id="cycle-day-mood" placeholder="Ex: Calma, ansiosa, indisposta..." />
+                </div>
+                <div>
+                  <label for="cycle-day-med">Medicação (opcional)</label>
+                  <input type="text" id="cycle-day-med" placeholder="Ex: Buscopan, Ibuprofeno..." />
+                </div>
+              </div>
+              <div>
+                <label for="cycle-day-notes">Observações</label>
+                <textarea id="cycle-day-notes" rows="2"></textarea>
+              </div>
+              <button type="submit" class="btn-primary">Salvar Registro do Dia</button>
+            </form>
+
+            <hr class="sep" />
+            <h3>Lançar Período Anterior (Início → Fim)</h3>
+            <form id="cycle-range-form" class="form-grid">
+              <div class="row-3">
+                <div><label for="range-start">Início</label><input type="date" id="range-start" required /></div>
+                <div><label for="range-end">Término</label><input type="date" id="range-end" required /></div>
+                <div>
+                  <label for="range-flow">Fluxo médio</label>
+                  <select id="range-flow">
+                    <option value="light">Leve</option>
+                    <option value="moderate" selected>Moderado</option>
+                    <option value="heavy">Intenso</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn-secondary">Preencher Período no Calendário</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CABELO (REFORMADO) ==================== -->
+      <section id="hair-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Cabelo</h1>
+            <p class="subtitle">Cronograma capilar H/N/R, avaliação de day after e prateleira exclusiva de produtos capilares.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-secondary" id="hair-open-prod-modal" type="button">+ Produto de Cabelo</button>
+            <button class="btn-primary" id="hair-open-log-modal" type="button">+ Registrar Cuidado</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid kpi-3" id="hair-kpis"></div>
+
+        <div class="subtabs">
+          <button class="subtab-btn active" data-hair-tab="hair-tab-history">Cronograma &amp; Histórico</button>
+          <button class="subtab-btn" data-hair-tab="hair-tab-products">Meus Produtos de Cabelo</button>
+        </div>
+
+        <div id="hair-tab-history" class="subtab-panel active">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Histórico Capilar</h2>
+              <select id="hair-filter-type" style="width:180px;">
+                <option value="">Todas etapas</option>
+                <option value="Hidratação">Hidratação</option>
+                <option value="Nutrição">Nutrição</option>
+                <option value="Reconstrução">Reconstrução</option>
+                <option value="Lavagem simples">Lavagem simples</option>
+                <option value="Umectação">Umectação</option>
+                <option value="Acidificação">Acidificação</option>
+                <option value="Detox">Detox / Esfoliação</option>
+                <option value="Corte / Química">Corte / Química</option>
+              </select>
+            </div>
+            <div id="hair-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div id="hair-tab-products" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Prateleira Capilar</h2>
+              <select id="hair-prod-filter-status" style="width:150px;">
+                <option value="">Todos status</option>
+                <option value="aprovado">Aprovado</option>
+                <option value="em_teste">Em teste</option>
+                <option value="reprovado">Deu reação / Pesou</option>
+              </select>
+            </div>
+            <div id="hair-products-shelf" class="shelf-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. FINANCEIRO ==================== -->
+      <section id="finance-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Financeiro</h1>
+            <p class="subtitle">Fluxo mensal, dinheiro guardado, caixinhas, cartões e orçamentos.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-icon" id="fin-prev-month" type="button">&larr;</button>
+            <span id="fin-month-label" class="month-label"></span>
+            <button class="btn-icon" id="fin-next-month" type="button">&rarr;</button>
+            <button class="btn-save" id="fin-open-save-modal" type="button">+ Guardar Dinheiro</button>
+            <button class="btn-primary" id="fin-open-tx-modal" type="button">+ Novo Lançamento</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid kpi-5">
+          <div class="kpi-card">
+            <span class="kpi-label">Saldo Livre</span>
+            <strong class="kpi-value" id="fin-kpi-liquid">R$ 0,00</strong>
+            <span class="kpi-sub" id="fin-kpi-cc">Fatura cartões: R$ 0,00</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Guardado no Mês</span>
+            <strong class="kpi-value val-sav" id="fin-kpi-saved">R$ 0,00</strong>
+            <span class="kpi-sub" id="fin-kpi-saved-sub">Taxa economia: 0%</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Receitas</span>
+            <strong class="kpi-value val-pos" id="fin-kpi-income">R$ 0,00</strong>
+            <span class="kpi-sub" id="fin-kpi-income-sub">Recebido: R$ 0,00</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Despesas</span>
+            <strong class="kpi-value val-neg" id="fin-kpi-expense">R$ 0,00</strong>
+            <span class="kpi-sub" id="fin-kpi-expense-sub">Pendentes: R$ 0,00</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Sobra do Mês</span>
+            <strong class="kpi-value" id="fin-kpi-balance">R$ 0,00</strong>
+            <span class="kpi-sub" id="fin-kpi-balance-sub">Previsto: R$ 0,00</span>
+          </div>
+        </div>
+
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="subtabs">
+            <button class="subtab-btn active" data-fin-tab="fin-tab-overview">Resumo &amp; Extrato</button>
+            <button class="subtab-btn" data-fin-tab="fin-tab-savings">Reservas &amp; Caixinhas</button>
+            <button class="subtab-btn" data-fin-tab="fin-tab-manage">Contas, Cartões &amp; Categorias</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-secondary" id="fin-apply-fixed-btn" type="button">Lançar Fixas do Mês</button>
+            <button class="btn-secondary" id="fin-export-btn" type="button">Exportar CSV</button>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 1: RESUMO & EXTRATO -->
+        <div id="fin-tab-overview" class="subtab-panel active">
+          <div class="grid-two">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Evolução (Últimos 6 Meses)</h2>
+                <div class="legend">
+                  <span><i class="dot dot-sage"></i>Receita</span>
+                  <span><i class="dot dot-coral"></i>Despesa</span>
+                  <span><i class="dot dot-sky"></i>Guardado</span>
+                </div>
+              </div>
+              <div id="fin-chart-6m" class="chart-6m"></div>
+
+              <hr class="sep" />
+              <h3>Pendentes no Mês</h3>
+              <div id="fin-pending-list" class="stack"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header"><h2>Despesas por Categoria &amp; Orçamento</h2></div>
+              <div id="fin-categories-breakdown" class="stack"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Extrato do Mês</h2>
+              <div class="fin-filters">
+                <input type="text" id="fin-search" placeholder="Buscar descrição..." style="width:170px;" />
+                <select id="fin-filter-type" style="width:140px;">
+                  <option value="">Todos tipos</option>
+                  <option value="expense">Despesas</option>
+                  <option value="income">Receitas</option>
+                  <option value="savings">Guardado</option>
+                  <option value="withdraw">Resgates</option>
+                  <option value="transfer">Transferências</option>
+                </select>
+                <select id="fin-filter-status" style="width:125px;">
+                  <option value="">Todos status</option>
+                  <option value="paid">Pago</option>
+                  <option value="pending">Pendente</option>
+                </select>
+                <select id="fin-filter-account" style="width:155px;">
+                  <option value="">Todas contas</option>
+                </select>
+              </div>
+            </div>
+            <div id="fin-tx-list" class="stack"></div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 2: RESERVAS & CAIXINHAS -->
+        <div id="fin-tab-savings" class="subtab-panel">
+          <div class="kpi-grid kpi-3">
+            <div class="kpi-card">
+              <span class="kpi-label">Total em Caixinhas / Metas</span>
+              <strong class="kpi-value val-sav" id="fin-sav-total-goals">R$ 0,00</strong>
+              <span class="kpi-sub">Soma de todas as suas metas</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total em Contas Reserva</span>
+              <strong class="kpi-value val-pos" id="fin-sav-total-acc">R$ 0,00</strong>
+              <span class="kpi-sub">Contas do tipo Poupança/Reserva</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Guardado Neste Mês</span>
+              <strong class="kpi-value" id="fin-sav-month-val">R$ 0,00</strong>
+              <span class="kpi-sub" id="fin-sav-month-rate">0% da receita do mês</span>
+            </div>
+          </div>
+
+          <div class="grid-two">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Minhas Caixinhas &amp; Metas</h2>
+                <button class="btn-primary" id="fin-open-goal-modal" type="button">+ Nova Caixinha</button>
+              </div>
+              <div id="fin-goals-list" class="stack"></div>
+            </div>
+
+            <div class="panel">
+              <h2>Aportes &amp; Resgates do Mês</h2>
+              <div id="fin-savings-history" class="stack"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 3: CONTAS, CARTÕES & CATEGORIAS -->
+        <div id="fin-tab-manage" class="subtab-panel">
+          <div class="grid-two">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Contas &amp; Cartões</h2>
+                <button class="btn-primary" id="fin-open-acc-modal" type="button">+ Nova Conta / Cartão</button>
+              </div>
+              <div id="fin-accounts-list" class="stack"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Categorias &amp; Tetos Mensais</h2>
+                <button class="btn-secondary" id="fin-open-cat-modal" type="button">+ Nova Categoria</button>
+              </div>
+              <div id="fin-manage-cats" class="stack"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== VEÍCULOS ==================== -->
+      <section id="vehicles-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Veículos</h1>
+            <p class="subtitle">Quilometragem, revisões, consumo km/L, IPVA e alertas conectados ao calendário e financeiro.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-secondary" id="veh-open-fuel-modal" type="button">+ Abastecer</button>
+            <button class="btn-secondary" id="veh-open-maint-modal" type="button">+ Manutenção</button>
+            <button class="btn-secondary" id="veh-open-doc-modal" type="button">+ Documento</button>
+            <button class="btn-primary" id="veh-open-vehicle-modal" type="button">+ Novo Veículo</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Gasto Total (30d)</span>
+            <strong class="kpi-value val-neg" id="veh-kpi-total">R$ 0,00</strong>
+            <span class="kpi-sub" id="veh-kpi-total-sub">Combustível + revisões + docs</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Combustível (30d)</span>
+            <strong class="kpi-value" id="veh-kpi-fuel">R$ 0,00</strong>
+            <span class="kpi-sub" id="veh-kpi-kml">Média: — km/L</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Manutenções (30d)</span>
+            <strong class="kpi-value" id="veh-kpi-maint">R$ 0,00</strong>
+            <span class="kpi-sub" id="veh-kpi-alerts">0 alerta(s) ativos</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Docs / IPVA Pendentes</span>
+            <strong class="kpi-value" id="veh-kpi-docs">R$ 0,00</strong>
+            <span class="kpi-sub" id="veh-kpi-docs-sub">Tudo em dia</span>
+          </div>
+        </div>
+
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="subtabs">
+            <button class="subtab-btn active" data-veh-tab="veh-tab-garage">Garagem &amp; Alertas</button>
+            <button class="subtab-btn" data-veh-tab="veh-tab-maint">Manutenções</button>
+            <button class="subtab-btn" data-veh-tab="veh-tab-fuel">Abastecimentos</button>
+            <button class="subtab-btn" data-veh-tab="veh-tab-docs">Documentos &amp; IPVA</button>
+          </div>
+          <select id="veh-filter-vehicle" style="max-width:210px;">
+            <option value="">Todos os veículos</option>
+          </select>
+        </div>
+
+        <!-- SUB-ABA 1: GARAGEM & ALERTAS -->
+        <div id="veh-tab-garage" class="subtab-panel active">
+          <div class="grid-two">
+            <div class="panel">
+              <div class="panel-header"><h2>Meus Veículos</h2></div>
+              <div id="veh-list" class="stack"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Alertas de Revisão &amp; Vencimentos</h2>
+                <span class="muted small">Por KM ou Data</span>
+              </div>
+              <div id="veh-alerts-list" class="stack"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 2: MANUTENÇÕES -->
+        <div id="veh-tab-maint" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Histórico &amp; Agenda de Manutenções</h2>
+              <span class="muted small">Clique no status para alternar Agendada / Concluída.</span>
+            </div>
+            <div id="veh-maint-list" class="stack"></div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 3: ABASTECIMENTOS -->
+        <div id="veh-tab-fuel" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Abastecimentos &amp; Consumo (km/L)</h2>
+              <span class="muted small">Marque "Tanque cheio" para cálculo automático de consumo.</span>
+            </div>
+            <div id="veh-fuel-list" class="stack"></div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 4: DOCUMENTOS & IPVA -->
+        <div id="veh-tab-docs" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Documentos, IPVA, Seguro &amp; Multas</h2>
+              <span class="muted small">Clique no status para dar baixa (sincroniza com o Financeiro se vinculado).</span>
+            </div>
+            <div id="veh-docs-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 7. ESTUDOS ==================== -->
+      <section id="studies-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Estudos</h1>
+            <p class="subtitle">Matérias, metas semanais e histórico de sessões.</p>
+          </div>
+        </header>
+
+        <div class="grid-two">
+          <div class="panel">
+            <h2>Matérias &amp; Metas</h2>
+            <div id="subjects-list" class="stack"></div>
+            <hr class="sep" />
+            <h3>Nova Matéria</h3>
+            <form id="subject-form" class="form-grid">
+              <input type="text" id="subject-name" placeholder="Ex: Python, SQL, Mandarim..." required />
+              <div class="row-2">
+                <input type="text" id="subject-description" placeholder="Foco (opcional)" />
+                <input type="number" id="subject-target" min="0" value="180" placeholder="Meta semanal (min)" />
+              </div>
+              <button type="submit" class="btn-primary">Cadastrar Matéria</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2>Registrar Sessão</h2>
+            <form id="session-form" class="form-grid">
+              <div><label for="session-subject">Matéria</label><select id="session-subject" required></select></div>
+              <div class="row-2">
+                <div><label for="session-date">Data</label><input type="date" id="session-date" required /></div>
+                <div><label for="session-duration">Duração (min)</label><input type="number" id="session-duration" min="1" value="45" required /></div>
+              </div>
+              <div><label for="session-topic">Assunto</label><input type="text" id="session-topic" required /></div>
+              <div><label for="session-notes">Observações</label><textarea id="session-notes" rows="2"></textarea></div>
+              <button type="submit" class="btn-primary">Registrar Sessão</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Histórico de Sessões</h2>
+            <select id="filter-subject" style="max-width:240px;"><option value="">Todas as matérias</option></select>
+          </div>
+          <div id="sessions-list" class="stack"></div>
+        </div>
+      </section>
+      <!-- ==================== PESSOAS (PERSONAL CRM) ==================== -->
+      <section id="people-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Pessoas</h1>
+            <p class="subtitle">Horários, medidas (pé, dedo, roupas), gostos, presentes, contatos e datas importantes.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-primary" id="ppl-open-new-modal" type="button">+ Nova Pessoa</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid kpi-3">
+          <div class="kpi-card">
+            <span class="kpi-label">Pessoas Cadastradas</span>
+            <strong class="kpi-value" id="ppl-kpi-total">0</strong>
+            <span class="kpi-sub" id="ppl-kpi-favs">0 favorito(s)</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Próximo Aniversário / Data</span>
+            <strong class="kpi-value" id="ppl-kpi-next">—</strong>
+            <span class="kpi-sub" id="ppl-kpi-next-sub">Cadastre aniversários nas fichas</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Ideias de Presentes</span>
+            <strong class="kpi-value" id="ppl-kpi-gifts">0</strong>
+            <span class="kpi-sub" id="ppl-kpi-gifts-sub">Salvas nas fichas</span>
+          </div>
+        </div>
+
+        <div class="people-split">
+          <!-- Coluna Esquerda: Filtros + Lista -->
+          <div class="panel">
+            <div class="form-grid" style="margin-bottom:12px; gap:8px;">
+              <input type="text" id="ppl-search" placeholder="Buscar nome, apelido, gosto..." />
+              <div class="row-2">
+                <select id="ppl-filter-rel">
+                  <option value="">Todos vínculos</option>
+                  <option value="Amor">Amor</option>
+                  <option value="Família">Família</option>
+                  <option value="Amigo(a)">Amigo(a)</option>
+                  <option value="Trabalho">Trabalho</option>
+                  <option value="Colega">Colega</option>
+                  <option value="Outro">Outro</option>
+                </select>
+                <label class="toggle-box">
+                  <input type="checkbox" id="ppl-filter-fav" />
+                  <span>Só favoritos</span>
+                </label>
+              </div>
+            </div>
+            <div id="ppl-list" class="stack"></div>
+          </div>
+
+          <!-- Coluna Direita: Ficha Detalhada -->
+          <div class="panel" id="ppl-detail-panel">
+            <p class="muted small">Selecione uma pessoa à esquerda ou clique em <strong>+ Nova Pessoa</strong> para começar.</p>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== ACADEMIA ==================== -->
+      <section id="gym-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Academia</h1>
+            <p class="subtitle">Fichas de treino, evolução de cargas, recordes pessoais (PR), cardio e medidas.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-secondary" id="gym-open-metric-modal" type="button">+ Peso / Medidas</button>
+            <button class="btn-secondary" id="gym-open-plan-modal" type="button">+ Nova Ficha</button>
+            <button class="btn-primary" id="gym-open-log-modal" type="button">+ Registrar Treino</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Treinos na Semana</span>
+            <strong class="kpi-value val-pos" id="gym-kpi-week">0</strong>
+            <span class="kpi-sub" id="gym-kpi-week-sub">Desde segunda-feira</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Treinos (30 dias)</span>
+            <strong class="kpi-value" id="gym-kpi-30d">0</strong>
+            <span class="kpi-sub" id="gym-kpi-30d-sub">Duração média: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Cardio (30 dias)</span>
+            <strong class="kpi-value val-sav" id="gym-kpi-cardio">0 min</strong>
+            <span class="kpi-sub" id="gym-kpi-cardio-sub">Total acumulado no mês</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Peso Atual</span>
+            <strong class="kpi-value" id="gym-kpi-weight">—</strong>
+            <span class="kpi-sub" id="gym-kpi-weight-sub">Sem registro ainda</span>
+          </div>
+        </div>
+
+        <div class="subtabs">
+          <button class="subtab-btn active" data-gym-tab="gym-tab-plans">Fichas de Treino</button>
+          <button class="subtab-btn" data-gym-tab="gym-tab-history">Histórico &amp; Recordes (PR)</button>
+          <button class="subtab-btn" data-gym-tab="gym-tab-metrics">Peso &amp; Medidas</button>
+        </div>
+
+        <div id="gym-tab-plans" class="subtab-panel active">
+          <div id="gym-plans-grid" class="gym-plans-grid"></div>
+        </div>
+
+        <div id="gym-tab-history" class="subtab-panel">
+          <div class="hub-grid">
+            <div class="panel">
+              <h2>Treinos Realizados</h2>
+              <div id="gym-logs-list" class="stack"></div>
+            </div>
+            <div class="panel">
+              <h2>Recordes Pessoais (Maior Carga)</h2>
+              <div id="gym-prs-list" class="stack"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="gym-tab-metrics" class="subtab-panel">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Evolução Corporal</h2>
+              <span class="muted small">Peso, cintura, quadril, coxa e braço</span>
+            </div>
+            <div id="gym-metrics-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ANOTAÇÕES GERAIS ==================== -->
+      <section id="notes-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Anotações Gerais</h1>
+            <p class="subtitle">Organize ideias, listas, lembretes e referências por categoria ou tags.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-primary" id="notes-new-btn" type="button">+ Nova Anotação</button>
+          </div>
+        </header>
+
+        <div class="notes-split">
+          <div class="panel">
+            <div class="form-grid" style="margin-bottom:12px; gap:8px;">
+              <input type="text" id="notes-search" placeholder="Buscar título, conteúdo ou tag..." />
+              <div class="row-2">
+                <select id="notes-filter-cat"><option value="">Todas categorias</option></select>
+                <label class="toggle-box"><input type="checkbox" id="notes-filter-pinned" /><span>Só fixadas</span></label>
+              </div>
+            </div>
+            <div id="notes-list" class="stack"></div>
+          </div>
+
+          <div class="panel" id="notes-editor-panel">
+            <div id="notes-empty-state" class="muted small" style="padding:24px 8px;">
+              Selecione uma anotação à esquerda ou clique em <strong>+ Nova Anotação</strong> para escrever.
+            </div>
+            <form id="notes-form" class="form-grid hidden">
+              <input type="hidden" id="note-id" value="" />
+              <div style="display:flex; gap:8px; align-items:center;">
+                <input type="text" id="note-title" class="note-title-input" placeholder="Título da anotação..." required />
+                <button type="button" class="btn-secondary" id="note-pin-btn" title="Fixar no topo">Fixar</button>
+                <button type="button" class="btn-delete" id="note-del-btn">Excluir</button>
+              </div>
+              <div class="row-3">
+                <div>
+                  <label for="note-category">Categoria</label>
+                  <input type="text" id="note-category" list="note-cat-list" value="Geral" required />
+                  <datalist id="note-cat-list">
+                    <option value="Geral"></option>
+                    <option value="Ideias"></option>
+                    <option value="Listas"></option>
+                    <option value="Trabalho"></option>
+                    <option value="Estudos"></option>
+                    <option value="Filmes & Livros"></option>
+                    <option value="Viagens"></option>
+                  </datalist>
+                </div>
+                <div>
+                  <label for="note-tags">Tags (vírgula)</label>
+                  <input type="text" id="note-tags" placeholder="Ex: urgente, sql, compras" />
+                </div>
+                <div>
+                  <label for="note-color">Cor</label>
+                  <select id="note-color">
+                    <option value="violet">Lilás</option>
+                    <option value="sage">Verde</option>
+                    <option value="sky">Azul</option>
+                    <option value="rose">Rosé</option>
+                    <option value="coral">Coral</option>
+                    <option value="amber">Âmbar</option>
+                    <option value="neutral">Neutro</option>
+                  </select>
+                </div>
+              </div>
+              <textarea id="note-content" class="note-editor-area" placeholder="Escreva aqui... (atalho: Ctrl + S para salvar)"></textarea>
+              <div class="item-top">
+                <span class="muted small" id="note-meta-info"></span>
+                <button type="submit" class="btn-primary" id="note-save-btn">Salvar Anotação</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<!-- ==================== MODAIS DO FINANCEIRO ==================== -->
+
+  <!-- Modal: Novo / Editar Lançamento -->
+  <div id="fin-tx-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2 id="fin-tx-modal-title">Novo Lançamento</h2>
+        <button type="button" class="modal-close-x" data-close-modal="fin-tx-modal">&times;</button>
+      </div>
+
+      <form id="fin-tx-form" class="form-grid">
+        <input type="hidden" id="fin-tx-edit-id" value="" />
+        <input type="hidden" id="fin-tx-type" value="expense" />
+
+        <div class="segmented" id="fin-type-segmented">
+          <button type="button" class="seg-btn active" data-type="expense">Despesa</button>
+          <button type="button" class="seg-btn" data-type="income">Receita</button>
+          <button type="button" class="seg-btn" data-type="savings">Guardar</button>
+          <button type="button" class="seg-btn" data-type="transfer">Transferência</button>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="fin-tx-amount">Valor</label>
+            <input type="text" inputmode="numeric" id="fin-tx-amount" class="money-input" placeholder="R$ 0,00" required />
+          </div>
+          <div>
+            <label for="fin-tx-date">Data</label>
+            <input type="date" id="fin-tx-date" required />
+          </div>
+        </div>
+
+        <div>
+          <label for="fin-tx-desc">Descrição</label>
+          <input type="text" id="fin-tx-desc" placeholder="Ex: Mercado, Salário, Freela, Reserva..." required />
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="fin-tx-account" id="fin-tx-account-lbl">Conta / Cartão</label>
+            <select id="fin-tx-account" required></select>
+          </div>
+          <div id="fin-cat-wrap">
+            <label for="fin-tx-category">Categoria</label>
+            <select id="fin-tx-category"></select>
+          </div>
+          <div id="fin-dest-wrap" class="hidden">
+            <label for="fin-tx-dest" id="fin-tx-dest-lbl">Conta de Destino</label>
+            <select id="fin-tx-dest"></select>
+          </div>
+        </div>
+
+        <div id="fin-goal-wrap" class="hidden">
+          <label for="fin-tx-goal">Vincular a uma Caixinha / Meta (opcional)</label>
+          <select id="fin-tx-goal"></select>
+        </div>
+
+        <div class="row-2">
+          <div id="fin-method-wrap">
+            <label for="fin-tx-method">Forma de Pagamento</label>
+            <select id="fin-tx-method">
+              <option value="pix">Pix</option>
+              <option value="debit">Débito</option>
+              <option value="credit">Crédito</option>
+              <option value="cash">Dinheiro</option>
+              <option value="boleto">Boleto</option>
+            </select>
+          </div>
+          <div>
+            <label for="fin-tx-status">Status</label>
+            <select id="fin-tx-status">
+              <option value="paid">Pago / Recebido</option>
+              <option value="pending">Pendente / Agendado</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="fin-extra-row" class="row-2">
+          <div id="fin-installment-count-wrap">
+            <label for="fin-tx-installments">Parcelas (despesa ou receita)</label>
+            <input type="number" min="1" max="48" value="1" id="fin-tx-installments" />
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <label class="toggle-box" style="width:100%;">
+              <input type="checkbox" id="fin-tx-fixed" />
+              <span>Repetir todo mês (fixa)</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="fin-value-mode-wrap" class="hidden">
+          <label for="fin-tx-value-mode">O valor digitado acima é:</label>
+          <select id="fin-tx-value-mode">
+            <option value="total">Valor total (dividir entre as parcelas)</option>
+            <option value="per_installment">Valor de cada parcela</option>
+          </select>
+        </div>
+
+        <div id="fin-affects-wrap">
+          <label class="toggle-box">
+            <input type="checkbox" id="fin-tx-affects" checked />
+            <span>Impactar saldo da conta (desmarque para registro retroativo/histórico)</span>
+          </label>
+          <div id="fin-retro-hint" class="muted small hidden" style="margin-top:4px;"></div>
+        </div>
+
+        <div>
+          <label for="fin-tx-notes">Observações (opcional)</label>
+          <input type="text" id="fin-tx-notes" placeholder="Detalhes extras..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="fin-tx-modal">Cancelar</button>
+          <button type="submit" class="btn-primary" id="fin-tx-submit-btn">Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Movimentar Caixinha (Guardar / Resgatar) -->
+  <div id="fin-move-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:440px;">
+      <div class="fin-modal-header">
+        <h2 id="fin-move-title">Guardar na Caixinha</h2>
+        <button type="button" class="modal-close-x" data-close-modal="fin-move-modal">&times;</button>
+      </div>
+      <form id="fin-move-form" class="form-grid">
+        <input type="hidden" id="fin-move-goal-id" />
+        <input type="hidden" id="fin-move-action" value="contribute" />
+
+        <div class="row-2">
+          <div>
+            <label for="fin-move-amount">Valor</label>
+            <input type="text" inputmode="numeric" id="fin-move-amount" class="money-input" placeholder="R$ 0,00" required />
+          </div>
+          <div><label for="fin-move-date">Data</label><input type="date" id="fin-move-date" required /></div>
+        </div>
+        <div>
+          <label for="fin-move-account" id="fin-move-acc-lbl">Sair de qual conta? (opcional)</label>
+          <select id="fin-move-account"></select>
+        </div>
+        <div>
+          <label for="fin-move-notes">Observação (opcional)</label>
+          <input type="text" id="fin-move-notes" placeholder="Ex: Sobra do salário, rendimento..." />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="fin-move-modal">Cancelar</button>
+          <button type="submit" class="btn-primary" id="fin-move-submit">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nova / Editar Caixinha / Meta -->
+  <div id="fin-goal-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:440px;">
+      <div class="fin-modal-header">
+        <h2 id="fin-goal-modal-title">Nova Caixinha / Meta</h2>
+        <button type="button" class="modal-close-x" data-close-modal="fin-goal-modal">&times;</button>
+      </div>
+      <form id="fin-goal-form" class="form-grid">
+        <input type="hidden" id="fin-goal-edit-id" value="" />
+        <div><label for="fin-goal-name">Nome da Caixinha</label><input type="text" id="fin-goal-name" placeholder="Ex: Reserva de Emergência, Viagem, Moto..." required /></div>
+        <div class="row-2">
+          <div>
+            <label for="fin-goal-target">Meta</label>
+            <input type="text" inputmode="numeric" id="fin-goal-target" class="money-input" placeholder="R$ 5.000,00" required />
+          </div>
+          <div>
+            <label for="fin-goal-current">Já guardado</label>
+            <input type="text" inputmode="numeric" id="fin-goal-current" class="money-input" placeholder="R$ 0,00" />
+          </div>
+        </div>
+        <div><label for="fin-goal-date">Data alvo (opcional — calcula quanto guardar/mês)</label><input type="date" id="fin-goal-date" /></div>
+        <div><label for="fin-goal-notes">Observação (opcional)</label><input type="text" id="fin-goal-notes" placeholder="Ex: CDB liquidez diária..." /></div>
+        <div
+  <!-- ==================== MODAIS DE VEÍCULOS ==================== -->
+
+  <!-- Modal: Novo / Editar Veículo -->
+  <div id="veh-vehicle-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2 id="veh-modal-title">Novo Veículo</h2>
+        <button type="button" class="modal-close-x" data-close-modal="veh-vehicle-modal">&times;</button>
+      </div>
+      <form id="veh-vehicle-form" class="form-grid">
+        <input type="hidden" id="veh-edit-id" value="" />
+        <div class="row-2">
+          <div><label for="veh-name">Apelido / Nome</label><input type="text" id="veh-name" placeholder="Ex: MT-03, Meu Carro" required /></div>
+          <div>
+            <label for="veh-type">Tipo</label>
+            <select id="veh-type">
+              <option value="moto">Moto</option>
+              <option value="carro">Carro</option>
+              <option value="outro">Outro</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-3">
+          <div><label for="veh-brand">Marca</label><input type="text" id="veh-brand" placeholder="Ex: Yamaha" /></div>
+          <div><label for="veh-model">Modelo</label><input type="text" id="veh-model" placeholder="Ex: MT-03 ABS" /></div>
+          <div><label for="veh-year">Ano</label><input type="number" min="1950" max="2100" id="veh-year" placeholder="2023" /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="veh-plate">Placa</label><input type="text" id="veh-plate" placeholder="ABC1D23" /></div>
+          <div><label for="veh-km">KM Atual</label><input type="number" min="0" id="veh-km" value="0" required /></div>
+          <div><label for="veh-fuel-default">Combustível</label><input type="text" id="veh-fuel-default" value="Gasolina" /></div>
+        </div>
+        <div><label for="veh-notes">Observações (opcional)</label><input type="text" id="veh-notes" placeholder="Ex: Pneu traseiro novo, óleo 10W40..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="veh-vehicle-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Veículo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Manutenção -->
+  <div id="veh-maint-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2>Registrar Manutenção / Revisão</h2>
+        <button type="button" class="modal-close-x" data-close-modal="veh-maint-modal">&times;</button>
+      </div>
+      <form id="veh-maint-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="vm-vehicle">Veículo</label><select id="vm-vehicle" required></select></div>
+          <div>
+            <label for="vm-category">Categoria</label>
+            <select id="vm-category">
+              <option value="Troca de óleo">Troca de óleo</option>
+              <option value="Revisão geral">Revisão geral</option>
+              <option value="Relação / Corrente">Relação / Corrente</option>
+              <option value="Freios">Freios</option>
+              <option value="Pneus">Pneus</option>
+              <option value="Bateria / Elétrica">Bateria / Elétrica</option>
+              <option value="Lavagem / Estética">Lavagem / Estética</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+        </div>
+        <div><label for="vm-desc">Descrição</label><input type="text" id="vm-desc" placeholder="Ex: Óleo Yamalube + filtro de óleo" required /></div>
+        <div class="row-3">
+          <div><label for="vm-date">Data</label><input type="date" id="vm-date" required /></div>
+          <div><label for="vm-km">KM no serviço</label><input type="number" min="0" id="vm-km" placeholder="Ex: 15000" /></div>
+          <div><label for="vm-cost">Valor (R$)</label><input type="number" step="0.01" min="0" id="vm-cost" value="0" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="vm-shop">Oficina / Local (opcional)</label><input type="text" id="vm-shop" placeholder="Ex: Concessionária, Oficina X" /></div>
+          <div>
+            <label for="vm-status">Status</label>
+            <select id="vm-status">
+              <option value="done">Concluída</option>
+              <option value="scheduled">Agendada (vai pro calendário)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div><label for="vm-next-km">Alertar próxima aos (KM)</label><input type="number" min="0" id="vm-next-km" placeholder="Ex: 18000" /></div>
+          <div><label for="vm-next-date">Ou alertar na data</label><input type="date" id="vm-next-date" /></div>
+        </div>
+        <div class="row-2">
+          <label class="toggle-box"><input type="checkbox" id="vm-to-fin" /><span>Lançar gasto no Financeiro</span></label>
+          <div id="vm-fin-acc-wrap" class="hidden"><select id="vm-fin-acc"></select></div>
+        </div>
+        <div><label for="vm-notes">Observações</label><input type="text" id="vm-notes" placeholder="Garantia, peças trocadas..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="veh-maint-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Manutenção</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Abastecimento -->
+  <div id="veh-fuel-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2>Registrar Abastecimento</h2>
+        <button type="button" class="modal-close-x" data-close-modal="veh-fuel-modal">&times;</button>
+      </div>
+      <form id="veh-fuel-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="vf-vehicle">Veículo</label><select id="vf-vehicle" required></select></div>
+          <div><label for="vf-date">Data</label><input type="date" id="vf-date" required /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="vf-km">KM no painel</label><input type="number" min="0" id="vf-km" required /></div>
+          <div><label for="vf-liters">Litros</label><input type="number" step="0.01" min="0.01" id="vf-liters" placeholder="10.50" required /></div>
+          <div><label for="vf-price">Preço / L (R$)</label><input type="number" step="0.001" min="0.01" id="vf-price" placeholder="5.99" required /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="vf-total">Total pago (R$ — auto)</label><input type="number" step="0.01" min="0.01" id="vf-total" placeholder="Calculado automaticamente" /></div>
+          <div>
+            <label for="vf-type">Combustível</label>
+            <select id="vf-type">
+              <option value="Gasolina Comum">Gasolina Comum</option>
+              <option value="Gasolina Aditivada">Gasolina Aditivada</option>
+              <option value="Gasolina Podium">Gasolina Podium</option>
+              <option value="Etanol">Etanol</option>
+              <option value="Diesel">Diesel</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div><label for="vf-station">Posto (opcional)</label><input type="text" id="vf-station" placeholder="Ex: Shell Centro" /></div>
+          <div style="display:flex; align-items:flex-end;">
+            <label class="toggle-box" style="width:100%;"><input type="checkbox" id="vf-full" checked /><span>Tanque cheio (calcula km/L)</span></label>
+          </div>
+        </div>
+        <div class="row-2">
+          <label class="toggle-box"><input type="checkbox" id="vf-to-fin" checked /><span>Lançar gasto no Financeiro</span></label>
+          <div id="vf-fin-acc-wrap"><select id="vf-fin-acc"></select></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="veh-fuel-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Abastecimento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Documento / IPVA / Seguro -->
+  <div id="veh-doc-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2>Novo Documento / IPVA / Seguro</h2>
+        <button type="button" class="modal-close-x" data-close-modal="veh-doc-modal">&times;</button>
+      </div>
+      <form id="veh-doc-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="vd-vehicle">Veículo</label><select id="vd-vehicle" required></select></div>
+          <div>
+            <label for="vd-type">Tipo</label>
+            <select id="vd-type">
+              <option value="IPVA">IPVA</option>
+              <option value="Licenciamento">Licenciamento</option>
+              <option value="Seguro">Seguro</option>
+              <option value="Multa">Multa</option>
+              <option value="Parcela">Parcela / Financiamento</option>
+              <option value="CNH">CNH</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+        </div>
+        <div><label for="vd-title">Descrição</label><input type="text" id="vd-title" placeholder="Ex: IPVA 2026 - Cota única, Seguro mensal" required /></div>
+        <div class="row-3">
+          <div><label for="vd-due">Vencimento</label><input type="date" id="vd-due" required /></div>
+          <div><label for="vd-amount">Valor (R$)</label><input type="number" step="0.01" min="0" id="vd-amount" value="0" /></div>
+          <div>
+            <label for="vd-status">Status</label>
+            <select id="vd-status">
+              <option value="pending">Pendente (vai pro calendário)</option>
+              <option value="paid">Pago</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <label class="toggle-box"><input type="checkbox" id="vd-to-fin" checked /><span>Lançar no Financeiro</span></label>
+          <div id="vd-fin-acc-wrap"><select id="vd-fin-acc"></select></div>
+        </div>
+        <div><label for="vd-notes">Observações</label><input type="text" id="vd-notes" placeholder="Nº apólice, código de barras..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="veh-doc-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Documento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- ==================== MODAIS DE PESSOAS ==================== -->
+
+ <!-- Modal: Nova / Editar Pessoa -->
+  <div id="ppl-person-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:680px;">
+      <div class="fin-modal-header">
+        <h2 id="ppl-modal-title">Nova Pessoa</h2>
+        <button type="button" class="modal-close-x" data-close-modal="ppl-person-modal">&times;</button>
+      </div>
+      <form id="ppl-person-form" class="form-grid">
+        <input type="hidden" id="ppl-edit-id" value="" />
+
+        <div class="row-3">
+          <div><label for="ppl-name">Nome completo</label><input type="text" id="ppl-name" placeholder="Ex: Maria Clara" required /></div>
+          <div><label for="ppl-nickname">Apelido</label><input type="text" id="ppl-nickname" placeholder="Ex: Mah" /></div>
+          <div>
+            <label for="ppl-rel">Vínculo</label>
+            <select id="ppl-rel">
+              <option value="Amor">Amor</option>
+              <option value="Família">Família</option>
+              <option value="Amigo(a)" selected>Amigo(a)</option>
+              <option value="Trabalho">Trabalho</option>
+              <option value="Colega">Colega</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div><label for="ppl-birthday">Aniversário</label><input type="date" id="ppl-birthday" /></div>
+          <div style="display:flex; align-items:flex-end;">
+            <label class="toggle-box" style="width:100%;"><input type="checkbox" id="ppl-fav" /><span>Marcar como favorita ★</span></label>
+          </div>
+        </div>
+
+        <hr class="sep" style="margin:4px 0;" />
+        <h3>Contatos</h3>
+        <div class="row-3">
+          <div><label for="ppl-phone">Telefone / WhatsApp</label><input type="text" id="ppl-phone" placeholder="(51) 99999-9999" /></div>
+          <div><label for="ppl-insta">Instagram</label><input type="text" id="ppl-insta" placeholder="@usuario" /></div>
+          <div><label for="ppl-email">E-mail</label><input type="email" id="ppl-email" placeholder="email@exemplo.com" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="ppl-address">Endereço</label><input type="text" id="ppl-address" placeholder="Rua, bairro, cidade..." /></div>
+          <div><label for="ppl-other-contact">Outro contato (Pix, Discord...)</label><input type="text" id="ppl-other-contact" placeholder="Chave Pix, Discord..." /></div>
+        </div>
+
+        <hr class="sep" style="margin:4px 0;" />
+        <h3>Medidas — Calçados &amp; Acessórios</h3>
+        <div class="row-3">
+          <div><label for="ppl-shoe">Pé (número)</label><input type="text" id="ppl-shoe" placeholder="Ex: 37 / 38" /></div>
+          <div><label for="ppl-foot-cm">Pé (cm / palmilha)</label><input type="text" id="ppl-foot-cm" placeholder="Ex: 24,5 cm" /></div>
+          <div><label for="ppl-ring">Anel / Aliança</label><input type="text" id="ppl-ring" placeholder="Ex: 16 (anelar)" /></div>
+        </div>
+        <div>
+          <label for="ppl-ring-details">Outros dedos (opcional)</label>
+          <input type="text" id="ppl-ring-details" placeholder="Ex: Indicador 18 · Médio 19 · Mindinho 13" />
+        </div>
+        <div class="row-3">
+          <div><label for="ppl-wrist">Pulso / Pulseira</label><input type="text" id="ppl-wrist" placeholder="Ex: 15 cm" /></div>
+          <div><label for="ppl-neck">Colar / Pescoço</label><input type="text" id="ppl-neck" placeholder="Ex: 45 cm" /></div>
+          <div><label for="ppl-head">Capacete / Cabeça</label><input type="text" id="ppl-head" placeholder="Ex: 56 / M" /></div>
+        </div>
+
+        <hr class="sep" style="margin:4px 0;" />
+        <h3>Medidas — Roupas</h3>
+        <div class="row-3">
+          <div><label for="ppl-shirt">Blusa / Camiseta</label><input type="text" id="ppl-shirt" placeholder="Ex: P / M" /></div>
+          <div><label for="ppl-pants">Calça / Short</label><input type="text" id="ppl-pants" placeholder="Ex: 38" /></div>
+          <div><label for="ppl-dress">Vestido / Saia</label><input type="text" id="ppl-dress" placeholder="Ex: P" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="ppl-jacket">Casaco / Jaqueta</label><input type="text" id="ppl-jacket" placeholder="Ex: M (oversized)" /></div>
+          <div><label for="ppl-underwear">Roupa íntima / Sutiã</label><input type="text" id="ppl-underwear" placeholder="Ex: Sutiã 42 · Calcinha M" /></div>
+        </div>
+
+        <hr class="sep" style="margin:4px 0;" />
+        <h3>Medidas — Corporais &amp; Extras</h3>
+        <div class="row-3">
+          <div><label for="ppl-height">Altura</label><input type="text" id="ppl-height" placeholder="Ex: 1,65 m" /></div>
+          <div><label for="ppl-bust">Busto / Tórax</label><input type="text" id="ppl-bust" placeholder="Ex: 88 cm" /></div>
+          <div><label for="ppl-waist">Cintura</label><input type="text" id="ppl-waist" placeholder="Ex: 68 cm" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="ppl-hip">Quadril</label><input type="text" id="ppl-hip" placeholder="Ex: 96 cm" /></div>
+          <div><label for="ppl-other-sizes">Outras medidas</label><input type="text" id="ppl-other-sizes" placeholder="Ex: Óculos, luva, observação de caimento..." /></div>
+        </div>
+
+        <hr class="sep" style="margin:4px 0;" />
+        <h3>Resumo Rápido &amp; Restrições</h3>
+        <div class="row-2">
+          <div><label for="ppl-color">Cor favorita</label><input type="text" id="ppl-color" placeholder="Ex: Preto, verde musgo..." /></div>
+          <div><label for="ppl-allergies">Alergias / Restrições</label><input type="text" id="ppl-allergies" placeholder="Ex: Lactose, camarão, bijuteria..." /></div>
+        </div>
+        <div>
+          <label for="ppl-notes">Observações gerais</label>
+          <textarea id="ppl-notes" rows="2" placeholder="Qualquer detalhe extra (gostos específicos de comidas, música, livros etc. você adiciona direto na ficha)..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="ppl-person-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Pessoa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Adicionar / Editar Gosto ou Comida (com Subcategoria) -->
+  <div id="ppl-pref-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:520px;">
+      <div class="fin-modal-header">
+        <h2 id="pp-modal-title">Adicionar Gosto / Comida</h2>
+        <button type="button" class="modal-close-x" data-close-modal="ppl-pref-modal">&times;</button>
+      </div>
+      <form id="ppl-pref-form" class="form-grid">
+        <input type="hidden" id="pp-edit-id" value="" />
+        <input type="hidden" id="pp-sentiment" value="love" />
+
+        <div class="row-2">
+          <div>
+            <label for="pp-category">Categoria</label>
+            <select id="pp-category" required>
+              <option value="Comidas">Comidas</option>
+              <option value="Música">Música</option>
+              <option value="Livros">Livros</option>
+              <option value="Filmes & Séries">Filmes &amp; Séries</option>
+              <option value="Jogos">Jogos</option>
+              <option value="Estilo & Beleza">Estilo &amp; Beleza</option>
+              <option value="Lugares & Rolês">Lugares &amp; Rolês</option>
+              <option value="Hobbies & Assuntos">Hobbies &amp; Assuntos</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+          <div>
+            <label for="pp-subcategory">Subcategoria</label>
+            <input type="text" id="pp-subcategory" list="pp-subcat-list" placeholder="Ex: Doces, Salgados, Títulos..." required />
+            <datalist id="pp-subcat-list"></datalist>
+          </div>
+        </div>
+
+        <div id="pp-subcat-chips" class="quick-chips" style="margin-top:-4px;"></div>
+
+        <div>
+          <label>Sentimento / Nível</label>
+          <div class="sentiment-seg" id="pp-sentiment-seg">
+            <button type="button" class="sent-btn active" data-sent="love">Ama</button>
+            <button type="button" class="sent-btn" data-sent="like">Gosta</button>
+            <button type="button" class="sent-btn" data-sent="wishlist">Quer ver</button>
+            <button type="button" class="sent-btn" data-sent="dislike">Não gosta</button>
+            <button type="button" class="sent-btn" data-sent="hate">Odeia</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="pp-title">Item / Título</label>
+          <input type="text" id="pp-title" placeholder="Ex: Pistache, Strogonoff, Wolfsong, Arctic Monkeys..." required />
+        </div>
+
+        <div>
+          <label for="pp-notes">Detalhe / Observação (opcional)</label>
+          <input type="text" id="pp-notes" placeholder="Ex: Autor, sabor específico, sem cebola, música favorita da banda..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="ppl-pref-modal">Cancelar</button>
+          <button type="submit" class="btn-primary" id="pp-submit-btn">Salvar Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Horário da Pessoa -->
+  <div id="ppl-schedule-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:440px;">
+      <div class="fin-modal-header">
+        <h2>Adicionar Horário / Rotina</h2>
+        <button type="button" class="modal-close-x" data-close-modal="ppl-schedule-modal">&times;</button>
+      </div>
+      <form id="ppl-schedule-form" class="form-grid">
+        <div class="row-2">
+          <div>
+            <label for="ps-day">Dia(s)</label>
+            <input type="text" id="ps-day" placeholder="Ex: Seg–Sex, Ter/Qui, Sábado" required />
+          </div>
+          <div>
+            <label for="ps-activity">Atividade</label>
+            <input type="text" id="ps-activity" placeholder="Ex: Trabalho, Faculdade, Livre" required />
+          </div>
+        </div>
+        <div class="row-2">
+          <div><label for="ps-start">Início</label><input type="time" id="ps-start" /></div>
+          <div><label for="ps-end">Fim</label><input type="time" id="ps-end" /></div>
+        </div>
+        <div><label for="ps-notes">Observação (opcional)</label><input type="text" id="ps-notes" placeholder="Ex: Pausa de almoço 12h–13h" /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="ppl-schedule-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Horário</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Ideia de Presente -->
+  <div id="ppl-gift-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:440px;">
+      <div class="fin-modal-header">
+        <h2>Nova Ideia de Presente</h2>
+        <button type="button" class="modal-close-x" data-close-modal="ppl-gift-modal">&times;</button>
+      </div>
+      <form id="ppl-gift-form" class="form-grid">
+        <div><label for="pg-title">Presente</label><input type="text" id="pg-title" placeholder="Ex: Perfume X, Tênis, Livro..." required /></div>
+        <div class="row-2">
+          <div><label for="pg-price">Preço estimado (R$)</label><input type="number" step="0.01" min="0" id="pg-price" placeholder="150,00" /></div>
+          <div><label for="pg-occasion">Ocasião</label><input type="text" id="pg-occasion" placeholder="Ex: Aniversário, Natal" /></div>
+        </div>
+        <div><label for="pg-link">Link (opcional)</label><input type="url" id="pg-link" placeholder="https://..." /></div>
+        <div><label for="pg-notes">Observação</label><input type="text" id="pg-notes" placeholder="Cor, loja, tamanho..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="ppl-gift-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Ideia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Data Importante -->
+  <div id="ppl-date-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:420px;">
+      <div class="fin-modal-header">
+        <h2>Nova Data Importante</h2>
+        <button type="button" class="modal-close-x" data-close-modal="ppl-date-modal">&times;</button>
+      </div>
+      <form id="ppl-date-form" class="form-grid">
+        <div><label for="pd-title">Evento / Data</label><input type="text" id="pd-title" placeholder="Ex: Aniversário de namoro, Formatura..." required /></div>
+        <div class="row-2">
+          <div><label for="pd-date">Data</label><input type="date" id="pd-date" required /></div>
+          <div style="display:flex; align-items:flex-end;">
+            <label class="toggle-box" style="width:100%;"><input type="checkbox" id="pd-recurring" checked /><span>Repetir todo ano</span></label>
+          </div>
+        </div>
+        <div><label for="pd-notes">Observação</label><input type="text" id="pd-notes" placeholder="Detalhes..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="ppl-date-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- ==================== MODAIS: HÁBITOS, PELE, CABELO & PRODUTOS ==================== -->
+
+  <!-- Modal: Novo Hábito -->
+  <div id="hab-new-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:480px;">
+      <div class="fin-modal-header">
+        <h2>Novo Hábito</h2>
+        <button type="button" class="modal-close-x" data-close-modal="hab-new-modal">&times;</button>
+      </div>
+      <form id="habit-form" class="form-grid">
+        <div><label for="habit-name">Nome do hábito</label><input type="text" id="habit-name" placeholder="Ex: Ficar sem açúcar, Beber 2L água..." required /></div>
+        <div class="row-3">
+          <div><label for="habit-type">Tipo</label><select id="habit-type"><option value="build">Construir (Fazer)</option><option value="avoid">Evitar (Cortar)</option></select></div>
+          <div><label for="habit-mode">Formato</label><select id="habit-mode"><option value="boolean">Sim / Não</option><option value="numeric">Numérico</option></select></div>
+          <div><label for="habit-target">Dias/sem</label><input type="number" id="habit-target" min="1" max="7" value="7" /></div>
+        </div>
+        <div id="habit-numeric-fields" class="row-2 hidden">
+          <div><label for="habit-daily-target">Meta diária</label><input type="number" step="any" min="0.1" id="habit-daily-target" placeholder="Ex: 2000" /></div>
+          <div><label for="habit-unit">Unidade</label><input type="text" id="habit-unit" placeholder="Ex: ml, min, páginas" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="habit-category">Categoria</label><input type="text" id="habit-category" value="Saúde" /></div>
+          <div style="display:flex; align-items:flex-end;">
+            <label class="toggle-box" style="width:100%;"><input type="checkbox" id="habit-affects-skin" checked /><span>Cruzar com pele/saúde</span></label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="hab-new-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Cadastrar Hábito</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Check-in de Hábitos -->
+  <div id="hab-checkin-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:500px;">
+      <div class="fin-modal-header">
+        <h2>Check-in de Hábitos</h2>
+        <button type="button" class="modal-close-x" data-close-modal="hab-checkin-modal">&times;</button>
+      </div>
+      <form id="habit-checkin-form" class="form-grid">
+        <p class="muted small">Data: <strong id="checkin-date-display"></strong> — selecione os hábitos envolvidos.</p>
+        <div>
+          <label>Hábitos envolvidos</label>
+          <div id="checkin-habit-selector" class="chip-selector"></div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="checkin-status">Resultado</label>
+            <select id="checkin-status">
+              <option value="completed">Cumprido</option>
+              <option value="partial">Parcial</option>
+              <option value="failed">Quebrei / Não fiz</option>
+            </select>
+          </div>
+          <div><label for="checkin-trigger">Gatilho (opcional)</label><input type="text" id="checkin-trigger" placeholder="Ex: TPM, ansiedade, saída..." /></div>
+        </div>
+        <div><label for="checkin-note">Observação</label><textarea id="checkin-note" rows="3" placeholder="Detalhes do que aconteceu..."></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="hab-checkin-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Check-in</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Espinha -->
+  <div id="skin-entry-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2>Registrar Aparecimento de Espinha</h2>
+        <button type="button" class="modal-close-x" data-close-modal="skin-entry-modal">&times;</button>
+      </div>
+      <form id="skin-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="skin-date">Quando apareceu</label><input type="date" id="skin-date" required /></div>
+          <div><label for="skin-count">Quantidade</label><input type="number" id="skin-count" min="0" max="100" value="1" required /></div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="skin-location">Região</label>
+            <select id="skin-location">
+              <option value="Queixo / Mandíbula">Queixo / Mandíbula</option>
+              <option value="Testa">Testa</option>
+              <option value="Bochecha">Bochecha</option>
+              <option value="Nariz / Zona T">Nariz / Zona T</option>
+              <option value="Múltiplas áreas">Múltiplas áreas</option>
+              <option value="Costas / Ombros">Costas / Ombros</option>
+            </select>
+          </div>
+          <div>
+            <label for="skin-type">Tipo</label>
+            <select id="skin-type">
+              <option value="Inflamada">Inflamada (vermelha/pus)</option>
+              <option value="Interna / Cística">Interna / Dolorida</option>
+              <option value="Pequena / Pápula">Pequena / Pápula</option>
+              <option value="Cravo">Cravo</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div><label for="skin-severity">Intensidade (1–5)</label><input type="number" id="skin-severity" min="1" max="5" value="2" /></div>
+          <div>
+            <label for="skin-status">Status atual</label>
+            <select id="skin-status">
+              <option value="nova">Nova</option>
+              <option value="inflamada">Inflamada</option>
+              <option value="cicatrizando">Cicatrizando</option>
+              <option value="resolvida">Resolvida</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Hábitos envolvidos (selecione)</label>
+          <div id="skin-habit-selector" class="chip-selector"></div>
+        </div>
+        <div><label for="skin-photo">Foto opcional (salva em uploads/skin/)</label><input type="file" id="skin-photo" accept="image/png,image/jpeg,image/webp" /></div>
+        <div><label for="skin-notes">Observações / Ativos aplicados</label><textarea id="skin-notes" rows="2" placeholder="Ex: Comi doce ontem, passei ácido salicílico..."></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="skin-entry-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Registro</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Cuidado Capilar -->
+  <div id="hair-log-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2>Registrar Cuidado Capilar</h2>
+        <button type="button" class="modal-close-x" data-close-modal="hair-log-modal">&times;</button>
+      </div>
+      <form id="hair-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="hair-date">Data</label><input type="date" id="hair-date" required /></div>
+          <div>
+            <label for="hair-type">Etapa / Tipo</label>
+            <select id="hair-type">
+              <option value="Hidratação">Hidratação (H)</option>
+              <option value="Nutrição">Nutrição (N)</option>
+              <option value="Reconstrução">Reconstrução (R)</option>
+              <option value="Lavagem simples">Lavagem simples</option>
+              <option value="Umectação">Umectação</option>
+              <option value="Acidificação">Acidificação</option>
+              <option value="Detox">Detox / Esfoliação</option>
+              <option value="Corte / Química">Corte / Química</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Produtos da sua prateleira capilar</label>
+          <div id="hair-product-selector" class="chip-selector"></div>
+        </div>
+        <div class="row-2">
+          <div><label for="hair-products-text">Outros produtos</label><input type="text" id="hair-products-text" placeholder="Ex: Óleo reparador..." /></div>
+          <div>
+            <label for="hair-rating">Resultado (1–5)</label>
+            <select id="hair-rating">
+              <option value="5">5 — Excelente</option>
+              <option value="4" selected>4 — Muito bom</option>
+              <option value="3">3 — Normal</option>
+              <option value="2">2 — Pesou / ressecou</option>
+              <option value="1">1 — Ruim</option>
+            </select>
+          </div>
+        </div>
+        <div><label for="hair-day-after">Como ficou no Day After</label><input type="text" id="hair-day-after" placeholder="Ex: Raiz limpa, pontas macias..." /></div>
+        <div><label for="hair-notes">Observações</label><textarea id="hair-notes" rows="2"></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="hair-log-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Cuidado</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Produto (Rosto OU Cabelo — separado por contexto) -->
+  <div id="sc-product-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:480px;">
+      <div class="fin-modal-header">
+        <h2 id="sc-prod-modal-title">Novo Produto</h2>
+        <button type="button" class="modal-close-x" data-close-modal="sc-product-modal">&times;</button>
+      </div>
+      <form id="product-form" class="form-grid">
+        <input type="hidden" id="prod-edit-id" value="" />
+        <input type="hidden" id="prod-area" value="skin" />
+        <div class="row-2">
+          <div><label for="prod-name">Nome do produto</label><input type="text" id="prod-name" placeholder="Ex: Effaclar Gel, Máscara X" required /></div>
+          <div><label for="prod-brand">Marca (opcional)</label><input type="text" id="prod-brand" placeholder="Ex: Principia, Lola" /></div>
+        </div>
+        <div>
+          <label for="prod-subcat">Categoria / Tipo</label>
+          <input type="text" id="prod-subcat" list="prod-subcat-list" placeholder="Ex: Gel de limpeza, Sérum, Máscara H..." required />
+          <datalist id="prod-subcat-list"></datalist>
+          <div id="prod-subcat-chips" class="quick-chips"></div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="prod-slot" id="prod-slot-label">Turno de uso</label>
+            <select id="prod-slot"></select>
+          </div>
+          <div>
+            <label for="prod-status">Status</label>
+            <select id="prod-status">
+              <option value="em_teste">Em teste</option>
+              <option value="aprovado">Aprovado</option>
+              <option value="reprovado">Deu reação / Reprovado</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div><label for="prod-started">Começou a usar em</label><input type="date" id="prod-started" /></div>
+          <div><label for="prod-notes">Observação</label><input type="text" id="prod-notes" placeholder="Textura, reação, cheiro..." /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="sc-product-modal">Cancelar</button>
+          <button type="submit" class="btn-primary" id="prod-submit-btn">Salvar Produto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAIS: ACADEMIA ==================== -->
+
+  <!-- Modal: Ficha de Treino -->
+  <div id="gym-plan-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:460px;">
+      <div class="fin-modal-header">
+        <h2 id="gp-modal-title">Nova Ficha de Treino</h2>
+        <button type="button" class="modal-close-x" data-close-modal="gym-plan-modal">&times;</button>
+      </div>
+      <form id="gym-plan-form" class="form-grid">
+        <input type="hidden" id="gp-edit-id" value="" />
+        <div><label for="gp-name">Nome da Ficha</label><input type="text" id="gp-name" placeholder="Ex: Treino A — Inferiores" required /></div>
+        <div class="row-2">
+          <div><label for="gp-focus">Foco muscular</label><input type="text" id="gp-focus" placeholder="Ex: Glúteo e Posterior" /></div>
+          <div><label for="gp-days">Dias sugeridos</label><input type="text" id="gp-days" placeholder="Ex: Seg / Qui" /></div>
+        </div>
+        <div><label for="gp-notes">Observações</label><input type="text" id="gp-notes" placeholder="Aquecimento, mobilidade..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="gym-plan-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Ficha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Exercício na Ficha -->
+  <div id="gym-exercise-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:480px;">
+      <div class="fin-modal-header">
+        <h2 id="ge-modal-title">Adicionar Exercício</h2>
+        <button type="button" class="modal-close-x" data-close-modal="gym-exercise-modal">&times;</button>
+      </div>
+      <form id="gym-exercise-form" class="form-grid">
+        <input type="hidden" id="ge-plan-id" value="" />
+        <input type="hidden" id="ge-edit-id" value="" />
+        <div class="row-2">
+          <div><label for="ge-name">Exercício</label><input type="text" id="ge-name" placeholder="Ex: Agachamento livre, Leg Press 45" required /></div>
+          <div><label for="ge-muscle">Grupo muscular</label><input type="text" id="ge-muscle" placeholder="Ex: Quadríceps, Costas..." /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="ge-sets">Séries</label><input type="number" min="1" max="20" id="ge-sets" value="3" required /></div>
+          <div><label for="ge-reps">Repetições</label><input type="text" id="ge-reps" value="10-12" required /></div>
+          <div><label for="ge-weight">Carga atual (kg)</label><input type="number" step="0.5" min="0" id="ge-weight" placeholder="20" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="ge-rest">Descanso (seg)</label><input type="number" min="0" max="600" id="ge-rest" value="60" /></div>
+          <div><label for="ge-notes">Observação</label><input type="text" id="ge-notes" placeholder="Banco nº 3, drop-set..." /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="gym-exercise-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Exercício</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Treino Realizado -->
+  <div id="gym-log-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:620px;">
+      <div class="fin-modal-header">
+        <h2>Registrar Treino</h2>
+        <button type="button" class="modal-close-x" data-close-modal="gym-log-modal">&times;</button>
+      </div>
+      <form id="gym-log-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="gl-plan">Ficha de treino</label><select id="gl-plan"></select></div>
+          <div><label for="gl-date">Data</label><input type="date" id="gl-date" required /></div>
+        </div>
+        <div id="gl-custom-name-wrap" class="hidden">
+          <label for="gl-plan-name">Nome do treino livre</label>
+          <input type="text" id="gl-plan-name" placeholder="Ex: Cardio + Abdômen, Treino em casa" />
+        </div>
+        <div class="row-3">
+          <div><label for="gl-duration">Duração (min)</label><input type="number" min="1" max="480" id="gl-duration" value="60" /></div>
+          <div><label for="gl-cardio">Cardio (min)</label><input type="number" min="0" max="300" id="gl-cardio" value="0" /></div>
+          <div>
+            <label for="gl-effort">Sensação (1–5)</label>
+            <select id="gl-effort">
+              <option value="5">5 — Treinão</option>
+              <option value="4" selected>4 — Muito bom</option>
+              <option value="3">3 — Normal</option>
+              <option value="2">2 — Cansada</option>
+              <option value="1">1 — Pesado / Sem energia</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-header" style="margin-bottom:6px;">
+            <label style="margin:0;">Exercícios e Cargas (atualiza sua ficha automaticamente)</label>
+            <button type="button" class="btn-chip" id="gl-add-row-btn">+ Exercício</button>
+          </div>
+          <div id="gl-exercises-rows" class="stack"></div>
+        </div>
+
+        <div><label for="gl-notes">Observações</label><input type="text" id="gl-notes" placeholder="Subi carga no leg press, senti joelho..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="gym-log-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Treino</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Peso & Medidas Corporais -->
+  <div id="gym-metric-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:460px;">
+      <div class="fin-modal-header">
+        <h2>Registrar Peso &amp; Medidas</h2>
+        <button type="button" class="modal-close-x" data-close-modal="gym-metric-modal">&times;</button>
+      </div>
+      <form id="gym-metric-form" class="form-grid">
+        <div class="row-2">
+          <div><label for="gm-date">Data</label><input type="date" id="gm-date" required /></div>
+          <div><label for="gm-weight">Peso (kg)</label><input type="number" step="0.1" min="20" max="300" id="gm-weight" placeholder="Ex: 60.5" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="gm-waist">Cintura (cm)</label><input type="number" step="0.1" min="30" max="200" id="gm-waist" placeholder="Ex: 68" /></div>
+          <div><label for="gm-hip">Quadril (cm)</label><input type="number" step="0.1" min="40" max="200" id="gm-hip" placeholder="Ex: 96" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="gm-thigh">Coxa (cm)</label><input type="number" step="0.1" min="20" max="120" id="gm-thigh" placeholder="Ex: 55" /></div>
+          <div><label for="gm-arm">Braço (cm)</label><input type="number" step="0.1" min="15" max="80" id="gm-arm" placeholder="Ex: 28" /></div>
+        </div>
+        <div><label for="gm-notes">Observações</label><input type="text" id="gm-notes" placeholder="Em jejum, pós-treino..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="gym-metric-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Medição</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/ui.js"></script>
+  <script src="/static/app.js"></script>
+  <script src="/static/finance.js"></script>
+  <script src="/static/vehicles.js"></script>
+  <script src="/static/people.js"></script>
+  <script src="/static/gym.js"></script>
+  <script src="/static/notes.js"></script>
+
+</body>
+</html>
