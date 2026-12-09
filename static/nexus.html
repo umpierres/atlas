@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus — Comando &amp; Dinâmica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #08080b;
+      --sidebar: #0e0e13;
+      --surface: #13131a;
+      --surface-2: #191923;
+      --surface-3: #222230;
+      --border: #252534;
+      --border-strong: #35354a;
+      --text: #f3f4f6;
+      --muted: #8e90a6;
+      --crimson: #be123c;
+      --crimson-hover: #e11d48;
+      --crimson-soft: rgba(190, 18, 60, 0.15);
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.14);
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --purple: #6d28d9;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(10, 10, 14, 0.92); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border); padding: 11px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .back-link {
+      color: var(--muted); text-decoration: none; font-size: 0.82rem; font-weight: 500;
+      padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; transition: 0.15s;
+    }
+    .back-link:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface); }
+    .brand-title { font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.92rem; user-select: none; }
+    .brand-title span { color: var(--crimson-hover); }
+
+    .mode-switch { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 4px; }
+    .mode-btn { background: transparent; border: none; color: var(--muted); padding: 6px 13px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .mode-btn.active { background: var(--crimson); color: #fff; }
+    .mode-btn.active-sub { background: var(--purple); color: #f5f3ff; }
+
+    .safeword-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sw-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; opacity: 0.3; transition: 0.15s; }
+    .sw-dot.active { opacity: 1; border-color: #fff; transform: scale(1.1); }
+    .sw-green { background: var(--green); }
+    .sw-yellow { background: var(--amber); }
+    .sw-red { background: var(--red); }
+    .sw-label { font-size: 0.77rem; color: var(--muted); margin-right: 2px; }
+
+    /* App Shell com Sidebar */
+    .app-shell { display: grid; grid-template-columns: 232px 1fr; min-height: calc(100vh - 57px); }
+    .sidebar {
+      background: var(--sidebar); border-right: 1px solid var(--border);
+      padding: 18px 12px; display: flex; flex-direction: column; gap: 18px;
+      position: sticky; top: 57px; height: calc(100vh - 57px); overflow-y: auto;
+    }
+    .nav-group { display: flex; flex-direction: column; gap: 4px; }
+    .nav-group-label {
+      font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--muted); padding: 0 10px 4px;
+    }
+    .nav-item {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      text-align: left; padding: 9px 11px; border-radius: 8px; font-size: 0.84rem; font-weight: 500;
+      cursor: pointer; transition: 0.15s; display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-item:hover { background: var(--surface); color: var(--text); }
+    .nav-item.active {
+      background: var(--crimson-soft); border-color: rgba(225, 29, 72, 0.35);
+      color: #fff; font-weight: 600;
+    }
+
+    .main-area { padding: 24px 28px 56px; max-width: 1220px; width: 100%; margin: 0 auto; }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border);
+        flex-direction: row; flex-wrap: wrap; gap: 8px; padding: 12px 16px;
+      }
+      .nav-group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+      .nav-group-label { display: none; }
+      .main-area { padding: 18px 16px 40px; }
+    }
+
+    .page-head { margin-bottom: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .page-head h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+    .page-head p { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+    }
+    .kpi-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; display: block; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); display: block; }
+    .kpi-actions { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+
+    .alert-banner {
+      background: rgba(190, 18, 60, 0.14); border: 1px solid rgba(225, 29, 72, 0.45);
+      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; margin-bottom: 18px;
+    }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .panel-head h2 { font-size: 0.96rem; font-weight: 600; }
+    .stack { display: flex; flex-direction: column; gap: 9px; }
+
+    .item-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      transition: border-color 0.15s;
+    }
+    .item-card:hover { border-color: var(--border-strong); }
+    .item-card.brat-high { border-left: 3px solid var(--crimson-hover); }
+    .item-card.brat-med { border-left: 3px solid var(--amber); }
+    .item-card.brat-low { border-left: 3px solid var(--gold); }
+    .item-card.hof { border-left: 3px solid var(--gold); }
+    .item-card.warn-card { border-left: 3px solid var(--red); }
+
+    /* Seletor de Fetiches na Cena */
+    .fetish-picker {
+      display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow-y: auto;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    }
+    .fp-item {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.75rem;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+      padding: 4px 9px; cursor: pointer; user-select: none; color: var(--text);
+    }
+    .fp-item input { width: auto; margin: 0; }
+    .fp-item.fp-warn { border-color: rgba(220, 38, 38, 0.55); color: #fca5a5; }
+    .fp-item.fp-love { border-color: rgba(22, 163, 74, 0.45); color: #86efac; }
+
+    /* Mapa Corporal SVG */
+    .bodymap-wrap { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 900px) { .bodymap-wrap { grid-template-columns: 1fr; } }
+    .silhouettes-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .sil-col { text-align: center; }
+    .sil-col span { display: block; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .body-svg { width: 100%; max-width: 205px; height: auto; }
+    .bz-shape { cursor: pointer; transition: 0.15s; stroke: #08080b; stroke-width: 1.5; opacity: 0.86; }
+    .bz-shape:hover { opacity: 1; stroke: #ffffff; stroke-width: 2; }
+    .bz-shape.selected { opacity: 1; stroke: #ffffff; stroke-width: 2.5; filter: drop-shadow(0 0 6px rgba(255,255,255,0.45)); }
+    .bz-green { fill: var(--green); }
+    .bz-yellow { fill: var(--amber); }
+    .bz-red { fill: var(--red); }
+    .bz-unknown { fill: #4b5563; }
+
+    .zone-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .zone-chip { font-size: 0.73rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+    .zone-chip.active { border-color: #fff; background: var(--surface-3); }
+
+    .sub-note-box { background: rgba(109, 40, 217, 0.14); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 8px; padding: 10px 12px; font-size: 0.82rem; }
+
+    .bar-track { height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; background: var(--crimson-hover); transition: width 0.2s; }
+
+    .pill { display: inline-block; font-size: 0.71rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; }
+    .pill-crimson { background: var(--crimson-soft); color: #fda4af; border-color: rgba(225, 29, 72, 0.35); }
+    .pill-gold { background: var(--gold-soft); color: #fde68a; border-color: rgba(212, 175, 55, 0.35); }
+    .pill-green { background: rgba(22, 163, 74, 0.16); color: #86efac; border-color: rgba(22, 163, 74, 0.35); }
+    .pill-amber { background: rgba(217, 119, 6, 0.16); color: #fcd34d; border-color: rgba(217, 119, 6, 0.35); }
+    .pill-purple { background: rgba(109, 40, 217, 0.2); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.35); }
+    .pill-neutral { background: #23232f; color: var(--muted); border-color: var(--border); }
+
+    .form-grid { display: flex; flex-direction: column; gap: 10px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 640px) { .row-2, .row-3 { grid-template-columns: 1fr; } }
+
+    label { font-size: 0.76rem; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 8px 11px; font-family: inherit; font-size: 0.85rem; transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--crimson); }
+
+    .btn { border: none; border-radius: 8px; padding: 8px 13px; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .btn-primary { background: var(--crimson); color: #fff; }
+    .btn-primary:hover { background: var(--crimson-hover); }
+    .btn-gold { background: var(--gold); color: #111; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 5px 9px; font-size: 0.75rem; }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-3); }
+    .btn-danger { background: transparent; border: 1px solid rgba(220, 38, 38, 0.38); color: #fca5a5; padding: 5px 9px; font-size: 0.75rem; }
+    .btn-danger:hover { background: rgba(220, 38, 38, 0.15); }
+
+    .actions-col { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+    .actions-row { display: flex; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+
+    .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text); cursor: pointer; }
+    .toggle-row input { width: auto; }
+    .spin-box { background: var(--surface-2); border: 1px dashed rgba(212, 175, 55, 0.45); border-radius: 10px; padding: 14px; margin-bottom: 12px; text-align: center; }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.82rem; }
+    .hidden { display: none !important; }
+
+    .preview-banner {
+      background: linear-gradient(90deg, rgba(109, 40, 217, 0.32), rgba(190, 18, 60, 0.22));
+      border: 1px solid rgba(192, 132, 252, 0.35); border-radius: var(--radius);
+      padding: 12px 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .sub-shell { max-width: 800px; margin: 24px auto 48px; padding: 0 20px; }
+  </style>
+</head>
+<body>
+  <!-- MODO DISCRETO / PÂNICO -->
+  <div id="discreet-overlay" class="hidden" style="position:fixed; inset:0; z-index:9999; background:#ffffff; color:#1f2937; padding:32px; font-family:Inter,sans-serif; overflow:auto;">
+    <div style="max-width:760px; margin:0 auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; padding-bottom:12px; margin-bottom:20px;">
+        <h2 style="font-size:1.1rem; font-weight:600;">Notas de Reunião — Planejamento Q4</h2>
+        <button type="button" id="exit-discreet-btn" style="background:#f3f4f6; border:1px solid #d1d5db; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:0.8rem; color:#374151;">Voltar</button>
+      </div>
+      <p style="font-size:0.9rem; color:#4b5563; margin-bottom:14px;">• Revisão de cronograma e entregas pendentes da semana.</p>
+      <p style="font-size:0.9rem; color:#4b5563; margin-bottom:14px;">• Validar migração de banco de dados e backup automático.</p>
+      <p style="font-size:0.9rem; color:#4b5563;">• Alinhar próximas etapas com a equipe na quarta-feira às 14h.</p>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand-row">
+      <a href="/" class="back-link">&larr; Atlas</a>
+      <div class="brand-title" title="3 toques rápidos: Modo Pânico">NEXUS <span>// COMANDO</span></div>
+    </div>
+
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" id="mode-domme-btn">Painel Dominante</button>
+      <button type="button" class="mode-btn" id="mode-sub-btn">Prévia: App Dela</button>
+    </div>
+
+    <div class="safeword-bar">
+      <span class="sw-label" id="sw-text">Semáforo: Verde</span>
+      <button type="button" class="sw-dot sw-green active" data-sw="green" title="Verde"></button>
+      <button type="button" class="sw-dot sw-yellow" data-sw="yellow" title="Amarelo"></button>
+      <button type="button" class="sw-dot sw-red" data-sw="red" title="Vermelho"></button>
+      <button type="button" class="btn btn-ghost" id="pulse-domme-btn">Pulso</button>
+      <button type="button" class="btn btn-gold" id="seed-catalog-btn" title="Preencher catálogo base">Carregar Catálogo</button>
+      <button type="button" class="btn btn-danger" id="clear-data-btn" title="Limpar seções ou resetar mapa">Limpar</button>
+      <button type="button" class="btn btn-ghost" id="discreet-btn" title="Atalho: Ctrl+Shift+D">Discreto</button>
+    </div>
+  </header>
+
+  <!-- ==================== VISÃO DOMINANTE (SIDEBAR + MAIN) ==================== -->
+  <section id="domme-view" class="app-shell">
+    <aside class="sidebar" id="domme-tabs">
+      <div class="nav-group">
+        <div class="nav-group-label">Operação</div>
+        <button type="button" class="nav-item active" data-tab="tab-overview">Visão Geral</button>
+        <button type="button" class="nav-item" data-tab="tab-brat">Infrações &amp; Dívida Brat</button>
+        <button type="button" class="nav-item" data-tab="tab-orders">Regras, Ordens &amp; Contrato</button>
+        <button type="button" class="nav-item" data-tab="tab-dynamics">Protocolos, Loja &amp; Permissões</button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-label">Catálogo &amp; Cenas</div>
+        <button type="button" class="nav-item" data-tab="tab-limits">Mapa Corporal &amp; Práticas</button>
+        <button type="button" class="nav-item" data-tab="tab-scenes">Fetiches &amp; Cenas</button>
+        <button type="button" class="nav-item" data-tab="tab-sessions">Sessões, Aftercare &amp; Toy Box</button>
+        <button type="button" class="nav-item" data-tab="tab-glossary">Dicionário</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <!-- ABA 1: VISÃO GERAL -->
+      <div id="tab-overview" class="tab-panel">
+        <div class="page-head">
+          <div>
+            <h1>Painel de Comando</h1>
+            <p>Resumo em tempo real de dívida brat, travas ativas, pontos, ordens e permissões.</p>
+          </div>
+        </div>
+
+        <div id="domme-lock-banner" class="alert-banner hidden"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Dívida Brat (Ativa)</span>
+            <strong class="kpi-value" id="kpi-brat-pts" style="color: var(--crimson-hover);">0</strong>
+            <span class="kpi-sub" id="kpi-brat-sub">0 infração(ões) pendente(s)</span>
+            <div class="kpi-actions">
+              <button type="button" class="btn btn-ghost" data-brat-pay="1">Abater -1</button>
+              <button type="button" class="btn btn-ghost" data-brat-pay="3">Abater -3</button>
+              <button type="button" class="btn btn-ghost" data-brat-pay="5">Abater -5</button>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Patente &amp; Pontos Dela</span>
+            <strong class="kpi-value" id="kpi-rank" style="color: var(--gold);">Iniciante</strong>
+            <span class="kpi-sub" id="kpi-sub-pts">0 ponto(s) acumulados</span>
+            <div class="kpi-actions">
+              <button type="button" class="btn btn-ghost" data-pts-delta="10">+10</button>
+              <button type="button" class="btn btn-ghost" data-pts-delta="5">+5</button>
+              <button type="button" class="btn btn-danger" data-pts-delta="-10">-10</button>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Ordens Ativas &amp; Pulso</span>
+            <strong class="kpi-value" id="kpi-orders">0</strong>
+            <span class="kpi-sub" id="kpi-pulse-info">Sem pulso recente</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Clima / Mood do Dia</span>
+            <strong class="kpi-value" id="kpi-sw">Verde</strong>
+            <div style="display:flex; gap:6px; margin-top:2px;">
+              <input type="text" id="mood-domme-input" placeholder="Seu mood..." style="padding:5px 8px; font-size:0.78rem;" />
+              <button type="button" class="btn btn-ghost" id="save-mood-domme-btn">OK</button>
+            </div>
+            <span class="kpi-sub" id="kpi-mood-sub">Mood dela: —</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Pendências de Correção (Brat)</h2>
+              <button type="button" class="btn btn-ghost" data-jump-tab="tab-brat">Gerenciar</button>
+            </div>
+            <div id="overview-brat-list" class="stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Ordens &amp; Pedidos de Permissão</h2>
+              <button type="button" class="btn btn-ghost" data-jump-tab="tab-dynamics">Ver dinâmica</button>
+            </div>
+            <div id="overview-orders-list" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: INFRAÇÕES & DÍVIDA BRAT -->
+      <div id="tab-brat" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Infrações &amp; Dívida Brat</h1>
+            <p>5+ pts ativa Bloqueio de Orgasmo (Denial) e trava a Loja. 10+ pts aciona Sessão de Correção obrigatória.</p>
+          </div>
+          <div class="actions-row">
+            <button type="button" class="btn btn-ghost" data-brat-pay="1">Abater -1 pt</button>
+            <button type="button" class="btn btn-ghost" data-brat-pay="3">Abater -3 pts</button>
+            <button type="button" class="btn btn-primary" data-brat-pay="5">Abater -5 pts</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2>Registrar Infração</h2></div>
+            <form id="brat-form" class="form-grid">
+              <div><label for="brat-title">O que ela fez</label><input type="text" id="brat-title" placeholder="Ex: Respondeu atravessado, testou limite..." required /></div>
+              <div class="row-2">
+                <div>
+                  <label for="brat-severity">Gravidade</label>
+                  <select id="brat-severity">
+                    <option value="micro">Nível 1 — Micro-provocação (+1 pt)</option>
+                    <option value="stubborn">Nível 2 — Teimosia / Atraso (+2 pts)</option>
+                    <option value="disobedience" selected>Nível 3 — Desobediência (+3 pts)</option>
+                    <option value="defiance">Nível 4 — Desafio Aberto (+5 pts)</option>
+                    <option value="severe">Nível 5 — Quebra Grave (+8 pts)</option>
+                  </select>
+                </div>
+                <div><label for="brat-date">Data</label><input type="date" id="brat-date" required /></div>
+              </div>
+              <div><label for="brat-consequence">Correção / Pagamento exigido</label><input type="text" id="brat-consequence" placeholder="Ex: 24h sem gozar, postura de joelhos, tarefa extra..." required /></div>
+              <div><label for="brat-notes">Observação privada (só você vê)</label><textarea id="brat-notes" rows="2"></textarea></div>
+              <label class="toggle-row"><input type="checkbox" id="brat-visible" checked /><span>Mostrar no App Dela como pendência</span></label>
+              <button type="submit" class="btn btn-primary">Registrar Infração</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Histórico de Infrações</h2>
+              <select id="brat-filter" style="width: auto;">
+                <option value="all">Todas</option>
+                <option value="pending" selected>Pendentes / Em cumprimento</option>
+                <option value="corrected">Corrigidas</option>
+              </select>
+            </div>
+            <div id="brat-list" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 3: REGRAS, ORDENS & CONTRATO VIVO -->
+      <div id="tab-orders" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Regras, Ordens &amp; Contrato Vivo</h1>
+            <p>Edite regras permanentes, emita ordens com pontuação e mantenha os termos da dinâmica atualizados.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2 id="rule-form-title">Regras Permanentes</h2></div>
+            <form id="rule-form" class="form-grid" style="margin-bottom: 14px;">
+              <input type="hidden" id="rule-edit-id" value="" />
+              <div class="row-2">
+                <input type="text" id="rule-title" placeholder="Regra clara e direta..." required />
+                <select id="rule-category">
+                  <option value="Postura">Postura</option>
+                  <option value="Comunicação">Comunicação</option>
+                  <option value="Rotina">Rotina</option>
+                  <option value="Permissão">Permissão</option>
+                </select>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary" id="rule-submit-btn">Adicionar Regra</button>
+                <button type="button" class="btn btn-ghost hidden" id="rule-cancel-edit">Cancelar edição</button>
+              </div>
+            </form>
+            <div id="rules-list" class="stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Ordens &amp; Tarefas</h2></div>
+            <form id="order-form" class="form-grid" style="margin-bottom: 14px;">
+              <input type="text" id="order-title" placeholder="Ordem direta..." required />
+              <div class="row-3">
+                <input type="text" id="order-deadline" placeholder="Prazo (ex: Hoje 22h)" />
+                <input type="number" id="order-points" min="0" max="500" value="10" />
+                <button type="submit" class="btn btn-primary">Emitir Ordem</button>
+              </div>
+            </form>
+            <div id="orders-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Contrato Vivo da Dinâmica</h2>
+            <span class="pill pill-gold" id="contract-status-pill">Aguardando aceite dela</span>
+          </div>
+          <form id="contract-form" class="form-grid">
+            <textarea id="contract-text" rows="4" placeholder="Escreva os termos, acordos, postura esperada e limites invioláveis da dinâmica..."></textarea>
+            <button type="submit" class="btn btn-primary" style="align-self:flex-start;">Salvar Contrato</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ABA 4: PROTOCOLOS, LOJA & PERMISSÕES -->
+      <div id="tab-dynamics" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Protocolos, Loja &amp; Permissões</h1>
+            <p>Protocolos temporários, recompensas/vouchers (travados com 5+ pts brat) e pedidos de permissão.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2>Protocolos Temporários</h2></div>
+            <form id="proto-form" class="form-grid" style="margin-bottom: 14px;">
+              <div class="row-2">
+                <input type="text" id="proto-title" placeholder="Ex: 7 dias sem falar palavrão..." required />
+                <select id="proto-days"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select>
+              </div>
+              <button type="submit" class="btn btn-primary">Iniciar Protocolo</button>
+            </form>
+            <div id="protocols-list" class="stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Pedidos de Permissão</h2></div>
+            <div id="permissions-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Loja de Recompensas &amp; Vouchers</h2>
+            <span id="shop-lock-pill" class="pill pill-crimson hidden">Loja Travada (5+ pts brat)</span>
+          </div>
+          <form id="reward-form" class="row-3" style="margin-bottom: 14px;">
+            <input type="text" id="reward-title" placeholder="Recompensa ou voucher..." required style="grid-column: span 2;" />
+            <input type="number" id="reward-cost" min="1" max="5000" value="30" required />
+            <button type="submit" class="btn btn-primary" style="grid-column: span 3;">Criar Recompensa</button>
+          </form>
+          <div id="rewards-list" class="stack"></div>
+        </div>
+      </div>
+
+      <!-- ABA 5: MAPA CORPORAL & PRÁTICAS -->
+      <div id="tab-limits" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Mapa Corporal &amp; Práticas</h1>
+            <p>Suas anotações por região, feedback dela e checklist de práticas vinculado aos fetiches.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Mapa Corporal Interativo</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="pill pill-neutral">Cinza: Não sei</span>
+              <span class="pill pill-green">Verde: Livre</span>
+              <span class="pill pill-amber">Amarelo: Cuidado</span>
+              <span class="pill pill-crimson">Vermelho: Limite</span>
+            </div>
+          </div>
+
+          <div class="bodymap-wrap">
+            <div>
+              <div class="silhouettes-box">
+                <div class="sil-col">
+                  <span>Frente</span>
+                  <svg class="body-svg" viewBox="0 0 200 440">
+                    <ellipse class="bz-shape" data-zkey="cabelo_couro" cx="100" cy="24" rx="22" ry="14"/>
+                    <ellipse class="bz-shape" data-zkey="rosto_boca" cx="100" cy="46" rx="18" ry="16"/>
+                    <circle class="bz-shape" data-zkey="orelhas" cx="79" cy="44" r="5"/>
+                    <circle class="bz-shape" data-zkey="orelhas" cx="121" cy="44" r="5"/>
+                    <rect class="bz-shape" data-zkey="pescoco_nuca" x="90" y="62" width="20" height="18" rx="6"/>
+                    <rect class="bz-shape" data-zkey="ombros_clavicula" x="58" y="80" width="84" height="22" rx="10"/>
+                    <rect class="bz-shape" data-zkey="busto_mamilos" x="68" y="102" width="64" height="34" rx="12"/>
+                    <rect class="bz-shape" data-zkey="costelas_torax" x="72" y="136" width="56" height="24" rx="8"/>
+                    <rect class="bz-shape" data-zkey="barriga_cintura" x="70" y="160" width="60" height="38" rx="10"/>
+                    <path class="bz-shape" data-zkey="intima_frente" d="M74,198 L126,198 L108,232 L92,232 Z"/>
+                    <rect class="bz-shape" data-zkey="bracos" x="38" y="96" width="18" height="72" rx="8"/>
+                    <rect class="bz-shape" data-zkey="bracos" x="144" y="96" width="18" height="72" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pulsos_maos" x="36" y="170" width="20" height="36" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pulsos_maos" x="144" y="170" width="20" height="36" rx="8"/>
+                    <rect class="bz-shape" data-zkey="coxas_externas" x="66" y="218" width="20" height="86" rx="8"/>
+                    <rect class="bz-shape" data-zkey="coxas_externas" x="114" y="218" width="20" height="86" rx="8"/>
+                    <rect class="bz-shape" data-zkey="coxas_internas" x="86" y="228" width="12" height="74" rx="5"/>
+                    <rect class="bz-shape" data-zkey="coxas_internas" x="102" y="228" width="12" height="74" rx="5"/>
+                    <rect class="bz-shape" data-zkey="joelhos_panturrilhas" x="70" y="306" width="24" height="82" rx="8"/>
+                    <rect class="bz-shape" data-zkey="joelhos_panturrilhas" x="106" y="306" width="24" height="82" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pes_tornozelos" x="68" y="390" width="26" height="32" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pes_tornozelos" x="106" y="390" width="26" height="32" rx="8"/>
+                  </svg>
+                </div>
+                <div class="sil-col">
+                  <span>Costas</span>
+                  <svg class="body-svg" viewBox="0 0 200 440">
+                    <ellipse class="bz-shape" data-zkey="cabelo_couro" cx="100" cy="34" rx="22" ry="24"/>
+                    <rect class="bz-shape" data-zkey="pescoco_nuca" x="90" y="60" width="20" height="20" rx="6"/>
+                    <rect class="bz-shape" data-zkey="ombros_clavicula" x="58" y="80" width="84" height="24" rx="10"/>
+                    <rect class="bz-shape" data-zkey="costas_lombar" x="68" y="104" width="64" height="86" rx="12"/>
+                    <rect class="bz-shape" data-zkey="quadril_gluteos" x="62" y="190" width="76" height="44" rx="16"/>
+                    <circle class="bz-shape" data-zkey="intima_tras" cx="100" cy="216" r="10"/>
+                    <rect class="bz-shape" data-zkey="bracos" x="38" y="96" width="18" height="72" rx="8"/>
+                    <rect class="bz-shape" data-zkey="bracos" x="144" y="96" width="18" height="72" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pulsos_maos" x="36" y="170" width="20" height="36" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pulsos_maos" x="144" y="170" width="20" height="36" rx="8"/>
+                    <rect class="bz-shape" data-zkey="coxas_externas" x="68" y="236" width="28" height="70" rx="8"/>
+                    <rect class="bz-shape" data-zkey="coxas_externas" x="104" y="236" width="28" height="70" rx="8"/>
+                    <rect class="bz-shape" data-zkey="joelhos_panturrilhas" x="70" y="308" width="24" height="80" rx="8"/>
+                    <rect class="bz-shape" data-zkey="joelhos_panturrilhas" x="106" y="308" width="24" height="80" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pes_tornozelos" x="68" y="390" width="26" height="32" rx="8"/>
+                    <rect class="bz-shape" data-zkey="pes_tornozelos" x="106" y="390" width="26" height="32" rx="8"/>
+                  </svg>
+                </div>
+              </div>
+              <div id="body-zone-chips" class="zone-chips"></div>
+            </div>
+
+            <div class="panel" style="margin-bottom:0; background: var(--surface-2);">
+              <h2 id="zone-editor-title" style="margin-bottom:10px;">Selecione uma região</h2>
+              <form id="zone-editor-form" class="form-grid">
+                <input type="hidden" id="ze-id" />
+                <div>
+                  <label for="ze-status">Status da região</label>
+                  <select id="ze-status">
+                    <option value="unknown">Cinza — Não sei / A descobrir</option>
+                    <option value="green">Verde — Livre / Gosta</option>
+                    <option value="yellow">Amarelo — Leve / Cuidado</option>
+                    <option value="red">Vermelho — Limite rígido (não mexer)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="ze-notes">Suas anotações / comandos para ela nesta região</label>
+                  <textarea id="ze-notes" rows="3" placeholder="Ex: Pegada firme, foco em provocações..."></textarea>
+                </div>
+                <div class="sub-note-box">
+                  <strong style="color:#ddd6fe;">Anotação dela sobre esta região:</strong>
+                  <div id="ze-sub-notes-display" class="muted" style="margin-top:4px;">Ela ainda não anotou nada aqui.</div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button type="submit" class="btn btn-primary">Salvar Região</button>
+                  <button type="button" class="btn btn-ghost" id="ze-clear-btn">Limpar Zona</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2 id="prac-form-title">Checklist de Práticas</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <input type="text" id="prac-search" placeholder="Buscar..." style="width:120px; padding:6px 9px; font-size:0.8rem;" />
+                <select id="prac-filter-fetish" style="width:140px; padding:6px 8px; font-size:0.8rem;">
+                  <option value="">Todos fetiches</option>
+                </select>
+                <select id="prac-filter-resp" style="width:auto; padding:6px 8px; font-size:0.8rem;">
+                  <option value="">Respostas</option><option value="yes">Sim</option><option value="maybe">Talvez</option><option value="no">Não</option>
+                </select>
+                <select id="prac-filter-cat" style="width:auto; padding:6px 8px; font-size:0.8rem;">
+                  <option value="">Categorias</option>
+                  <option value="Dinâmica">Dinâmica</option><option value="Sensorial">Sensorial</option>
+                  <option value="Provocação">Provocação</option><option value="Bondage">Bondage</option>
+                  <option value="Impacto">Impacto</option><option value="Fetiche">Fetiche</option>
+                  <option value="Roleplay">Roleplay</option>
+                </select>
+              </div>
+            </div>
+            <form id="check-form" class="form-grid" style="margin-bottom: 14px;">
+              <input type="hidden" id="prac-edit-id" value="" />
+              <div class="row-2">
+                <input type="text" id="prac-name" placeholder="Nome da prática..." required />
+                <select id="prac-fetish">
+                  <option value="">Sem fetiche vinculado</option>
+                </select>
+              </div>
+              <div class="row-2">
+                <select id="prac-category">
+                  <option value="Dinâmica">Dinâmica</option><option value="Sensorial">Sensorial</option>
+                  <option value="Provocação">Provocação</option><option value="Bondage">Bondage</option>
+                  <option value="Impacto">Impacto</option><option value="Fetiche">Fetiche</option>
+                  <option value="Roleplay">Roleplay</option>
+                </select>
+                <input type="text" id="prac-desc" placeholder="Explicação / o que significa..." />
+              </div>
+              <div class="row-3">
+                <select id="prac-response"><option value="yes">Sim</option><option value="maybe" selected>Talvez</option><option value="no">Não</option></select>
+                <select id="prac-direction"><option value="receive">Receber</option><option value="give">Fazer</option><option value="both" selected>Ambos</option></select>
+                <select id="prac-intensity">
+                  <option value="1">Intensidade 1</option><option value="2">Intensidade 2</option>
+                  <option value="3" selected>Intensidade 3</option><option value="4">Intensidade 4</option><option value="5">Intensidade 5</option>
+                </select>
+              </div>
+              <label class="toggle-row"><input type="checkbox" id="prac-visible" checked /><span>Visível no App Dela</span></label>
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary" id="prac-submit-btn">Adicionar Prática</button>
+                <button type="button" class="btn btn-ghost hidden" id="prac-cancel-edit">Cancelar edição</button>
+              </div>
+            </form>
+            <div id="practices-list" class="stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Feed de Alterações de Limites</h2></div>
+            <div id="practice-history-list" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 6: FETICHES & CENAS -->
+      <div id="tab-scenes" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Fetiches &amp; Roteiros de Cena</h1>
+            <p>Alinhe os fetiches com ela e monte roteiros de cena vinculados — o sistema avisa se algum fetiche estiver marcado como "Ainda não".</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2 id="sugg-form-title">Fetiches</h2>
+              <select id="sugg-filter-cat" style="width:auto; padding:6px 8px; font-size:0.8rem;">
+                <option value="">Todos os grupos</option>
+                <option value="Poder &amp; Dinâmica">Poder &amp; Dinâmica</option>
+                <option value="Contenção &amp; Impacto">Contenção &amp; Impacto</option>
+                <option value="Sensorial">Sensorial</option>
+                <option value="Corpo &amp; Adoração">Corpo &amp; Adoração</option>
+                <option value="Visual &amp; Materiais">Visual &amp; Materiais</option>
+                <option value="Psicológico &amp; Verbal">Psicológico &amp; Verbal</option>
+              </select>
+            </div>
+            <form id="sugg-form" class="form-grid" style="margin-bottom: 14px;">
+              <input type="hidden" id="sugg-edit-id" value="" />
+              <div class="row-2">
+                <input type="text" id="sugg-title" placeholder="Nome do fetiche..." required />
+                <select id="sugg-cat">
+                  <option value="Poder &amp; Dinâmica">Poder &amp; Dinâmica</option>
+                  <option value="Contenção &amp; Impacto">Contenção &amp; Impacto</option>
+                  <option value="Sensorial">Sensorial</option>
+                  <option value="Corpo &amp; Adoração">Corpo &amp; Adoração</option>
+                  <option value="Visual &amp; Materiais">Visual &amp; Materiais</option>
+                  <option value="Psicológico &amp; Verbal">Psicológico &amp; Verbal</option>
+                </select>
+              </div>
+              <textarea id="sugg-details" rows="2" placeholder="Descrição do fetiche..."></textarea>
+              <input type="text" id="sugg-private" placeholder="Nota privada (só você vê)" />
+              <label class="toggle-row"><input type="checkbox" id="sugg-visible" checked /><span>Liberar no App Dela para ela responder</span></label>
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary" id="sugg-submit-btn">Salvar Fetiche</button>
+                <button type="button" class="btn btn-ghost hidden" id="sugg-cancel-edit">Cancelar edição</button>
+              </div>
+            </form>
+            <div id="suggestions-list" class="stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2 id="scene-form-title">Roteiros de Cena &amp; Surpresa</h2>
+              <button type="button" class="btn btn-gold" id="surprise-scene-btn">Sortear Cena Surpresa</button>
+            </div>
+            <div class="spin-box hidden" id="surprise-scene-box"></div>
+            <form id="scene-form" class="form-grid" style="margin-bottom: 14px;">
+              <input type="hidden" id="sc-edit-id" value="" />
+              <input type="text" id="sc-title" placeholder="Nome do roteiro de cena..." required />
+              <div>
+                <label>Fetiches envolvidos nesta cena</label>
+                <div id="sc-fetishes-picker" class="fetish-picker"></div>
+              </div>
+              <input type="text" id="sc-prep" placeholder="1. Preparação &amp; ambiente..." />
+              <input type="text" id="sc-warmup" placeholder="2. Aquecimento..." />
+              <input type="text" id="sc-main" placeholder="3. Práticas principais..." />
+              <input type="text" id="sc-after" placeholder="4. Fechamento &amp; aftercare..." />
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary" id="sc-submit-btn">Salvar Roteiro</button>
+                <button type="button" class="btn btn-ghost hidden" id="sc-cancel-edit">Cancelar edição</button>
+              </div>
+            </form>
+            <div id="scenes-list" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 7: SESSÕES, AFTERCARE, SUBDROP & TOY BOX -->
+      <div id="tab-sessions" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Sessões, Aftercare &amp; Toy Box</h1>
+            <p>Check-in pré-sessão, kits de aftercare, acompanhamento de subdrop 24h/48h e inventário de acessórios.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2>Registrar Sessão</h2></div>
+            <form id="session-form" class="form-grid">
+              <div class="row-2">
+                <div><label for="ss-date">Data</label><input type="date" id="ss-date" required /></div>
+                <div><label for="ss-energy">Energia Pré (1–5)</label><input type="number" id="ss-energy" min="1" max="5" value="4" /></div>
+              </div>
+              <div><label for="ss-title">Título da Sessão</label><input type="text" id="ss-title" placeholder="Ex: Sessão sensorial + obediência" required /></div>
+              <div class="row-2">
+                <input type="text" id="ss-mood" placeholder="Humor pré-sessão" />
+                <input type="text" id="ss-sens" placeholder="Sensibilidade do dia" />
+              </div>
+              <input type="text" id="ss-need" placeholder="Necessidade do dia (ex: acolhimento, rigor...)" />
+              <div>
+                <label for="ss-kit">Kit de Aftercare</label>
+                <select id="ss-kit">
+                  <option value="Acolhimento Intenso">Acolhimento Intenso (abraço, água, carinho)</option>
+                  <option value="Silêncio &amp; Descanso">Silêncio &amp; Descanso</option>
+                  <option value="Provocação Leve">Provocação Leve &amp; Conversa</option>
+                  <option value="Cuidados Físicos">Cuidados Físicos (hidratação, massagem)</option>
+                </select>
+              </div>
+              <textarea id="ss-worked" rows="2" placeholder="Check-out: o que funcionou muito bem?"></textarea>
+              <textarea id="ss-adjust" rows="2" placeholder="Check-out: o que ajustar na próxima?"></textarea>
+              <input type="text" id="ss-private" placeholder="Nota privada de comando (só você vê)" />
+              <div class="row-2">
+                <label class="toggle-row"><input type="checkbox" id="ss-hof" /><span>Hall da Fama ★</span></label>
+                <label class="toggle-row"><input type="checkbox" id="ss-visible" checked /><span>Visível no App Dela</span></label>
+              </div>
+              <button type="submit" class="btn btn-primary">Salvar Sessão</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Diário &amp; Subdrop (24h / 48h)</h2></div>
+            <div id="sessions-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Toy Box &amp; Wishlist</h2></div>
+          <form id="toy-form" class="form-grid" style="margin-bottom: 14px;">
+            <div class="row-3">
+              <input type="text" id="toy-name" placeholder="Nome do acessório..." required />
+              <input type="text" id="toy-cat" value="Acessório" placeholder="Categoria" />
+              <select id="toy-status"><option value="owned">Já temos (Toy Box)</option><option value="wishlist">Wishlist (Comprar)</option></select>
+            </div>
+            <div class="row-3">
+              <input type="text" id="toy-mat" placeholder="Material" />
+              <input type="text" id="toy-care" placeholder="Higienização / cuidados" />
+              <input type="url" id="toy-link" placeholder="Link da loja (opcional)" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="align-self:flex-start;">Adicionar Acessório</button>
+          </form>
+          <div id="toys-list" class="stack"></div>
+        </div>
+      </div>
+
+      <!-- ABA 8: DICIONÁRIO -->
+      <div id="tab-glossary" class="tab-panel hidden">
+        <div class="page-head">
+          <div>
+            <h1>Dicionário da Dinâmica</h1>
+            <p>Conceitos, sinais de entrada/saída e termos combinados entre vocês duas.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2 id="gloss-form-title">Novo Termo</h2></div>
+            <form id="glossary-form" class="form-grid">
+              <input type="hidden" id="gl-edit-id" value="" />
+              <div class="row-2">
+                <div><label for="gl-term">Termo / Conceito</label><input type="text" id="gl-term" placeholder="Ex: Estar em Comando, Brat..." required /></div>
+                <div>
+                  <label for="gl-cat">Categoria</label>
+                  <select id="gl-cat">
+                    <option value="Estrutura">Estrutura</option>
+                    <option value="Segurança">Segurança</option>
+                    <option value="Comportamento">Comportamento</option>
+                    <option value="Práticas">Práticas</option>
+                    <option value="Pós-Cena">Pós-Cena</option>
+                    <option value="Outro">Outro</option>
+                  </select>
+                </div>
+              </div>
+              <div><label for="gl-def">Definição</label><textarea id="gl-def" rows="3" required></textarea></div>
+              <div><label for="gl-ex">Exemplo / Observação (opcional)</label><input type="text" id="gl-ex" /></div>
+              <label class="toggle-row"><input type="checkbox" id="gl-visible" checked /><span>Visível no App Dela</span></label>
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary" id="gl-submit-btn">Salvar Termo</button>
+                <button type="button" class="btn btn-ghost hidden" id="gl-cancel-edit">Cancelar edição</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Termos Cadastrados</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <input type="text" id="gl-search" placeholder="Buscar termo..." style="width:140px; padding:6px 9px; font-size:0.8rem;" />
+                <select id="gl-filter-cat" style="width:auto; padding:6px 8px; font-size:0.8rem;">
+                  <option value="">Categorias</option>
+                  <option value="Estrutura">Estrutura</option>
+                  <option value="Segurança">Segurança</option>
+                  <option value="Comportamento">Comportamento</option>
+                  <option value="Práticas">Práticas</option>
+                  <option value="Pós-Cena">Pós-Cena</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </div>
+            </div>
+            <div id="glossary-list" class="stack"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== PRÉVIA: APP DELA ==================== -->
+  <section id="sub-view" class="hidden">
+    <div class="sub-shell">
+      <div class="preview-banner">
+        <div>
+          <strong>Prévia do App Dela</strong>
+          <div class="muted small">Visão dela: restrições ativas, contrato, permissões, ordens, correções, mapa corporal, fetiches, práticas e dicionário.</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="mood-sub-input" placeholder="Mood dela..." style="width:140px; padding:6px 9px; font-size:0.8rem;" />
+          <button type="button" class="btn btn-ghost" id="save-mood-sub-btn">Mood</button>
+          <button type="button" class="btn btn-ghost" id="pulse-sub-btn">Pulso</button>
+        </div>
+      </div>
+
+      <div id="sub-lock-banner" class="alert-banner hidden"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Pontos &amp; Patente</span>
+          <strong class="kpi-value" id="sub-kpi-pts" style="color: var(--gold);">0 pts</strong>
+          <span class="kpi-sub" id="sub-kpi-rank">Iniciante</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Dívida Brat Ativa</span>
+          <strong class="kpi-value" id="sub-kpi-brat" style="color: var(--crimson-hover);">0 pts</strong>
+          <span class="kpi-sub" id="sub-kpi-brat-status">Sem restrições</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Contrato Vivo</h2>
+          <span class="pill pill-gold" id="sub-contract-status">Pendente</span>
+        </div>
+        <p id="sub-contract-body" class="small muted" style="white-space:pre-line; margin-bottom:10px;"></p>
+        <button type="button" class="btn btn-primary" id="sub-accept-contract-btn">Assinar / Aceitar Contrato</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Pedir Permissão</h2></div>
+        <form id="perm-form" class="row-2" style="margin-bottom: 12px;">
+          <input type="text" id="perm-input" placeholder="Ex: Permissão para gozar, tirar peça, sair..." required />
+          <button type="submit" class="btn btn-primary">Enviar Pedido</button>
+        </form>
+        <div id="sub-perms-list" class="stack"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Minhas Ordens Ativas</h2></div>
+        <div id="sub-orders-list" class="stack"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Correções &amp; Dívida Brat</h2></div>
+        <div id="sub-brat-list" class="stack"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Mapa Corporal — Minhas Anotações</h2></div>
+        <div id="sub-zones-list" class="stack"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Fetiches Liberados</h2></div>
+        <div id="sub-suggestions-list" class="stack"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Checklist de Práticas</h2></div>
+        <div id="sub-practices-list" class="stack"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Dicionário da Dinâmica</h2></div>
+        <div id="sub-glossary-list" class="stack"></div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/static/nexus.js"></script>
+</body>
+</html>

@@ -44,6 +44,25 @@ const PRODUCT_CONFIG = {
   },
 };
 
+const FREQ_LABELS = {
+  daily: "Todos os dias",
+  alternate_days: "Dia sim, dia não",
+  adaptation_14d: "Adaptação 14d → diário",
+  weekly: "Pontual / Semanal",
+};
+
+const OILINESS_LABELS = {
+  baixa: "Baixa / Seca",
+  media: "Média / Normal",
+  alta: "Alta / Oleosa",
+};
+
+const SENSITIVITY_LABELS = {
+  baixa: "Normal",
+  media: "Levemente sensível",
+  alta: "Irritada / Sensível",
+};
+
 const state = {
   selectedDate: todayIso,
   hubYear: new Date().getFullYear(),
@@ -56,6 +75,7 @@ const state = {
   habitLogs: [],
   contexts: [],
   products: [],
+  skinRoutine: { date: todayIso, morning: [], night: [], washes_today: 0 },
   skinEntries: [],
   cycleDays: [],
   cycleSummary: null,
@@ -228,6 +248,14 @@ bindSubtabs("data-hair-tab", "#hair-view");
 
 // ==================== CARREGAMENTO RESILIENTE ====================
 
+async function loadSkinRoutineForDate() {
+  try {
+    state.skinRoutine = await apiFetch(`/api/selfcare/routine/today?target_date=${state.selectedDate}`);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 async function refreshAll() {
   const startRange = shiftDate(todayIso, -120);
   const endRange = shiftDate(todayIso, 45);
@@ -237,6 +265,7 @@ async function refreshAll() {
     ["habitLogs", apiFetch(`/api/habits/logs?start_date=${startRange}&end_date=${endRange}`)],
     ["contexts", apiFetch(`/api/selfcare/context?start_date=${startRange}&end_date=${endRange}`)],
     ["products", apiFetch("/api/selfcare/products")],
+    ["skinRoutine", apiFetch(`/api/selfcare/routine/today?target_date=${state.selectedDate}`)],
     ["skinEntries", apiFetch("/api/selfcare/skin")],
     ["cycleDays", apiFetch("/api/selfcare/cycle/days")],
     ["cycleSummary", apiFetch("/api/selfcare/cycle/summary")],
@@ -563,6 +592,23 @@ function renderDayPanel() {
     `);
   });
 
+  if (ctx && (ctx.skincare_morning || ctx.skincare_night || ctx.skin_oiliness || ctx.skin_sensitivity || ctx.skincare_notes)) {
+    const parts = [];
+    if (ctx.skincare_morning) parts.push("Manhã ✓");
+    if (ctx.skincare_night) parts.push("Noite ✓");
+    if (ctx.skin_oiliness) parts.push(`Oleosidade: ${OILINESS_LABELS[ctx.skin_oiliness] || ctx.skin_oiliness}`);
+    if (ctx.skin_sensitivity) parts.push(`Sensibilidade: ${SENSITIVITY_LABELS[ctx.skin_sensitivity] || ctx.skin_sensitivity}`);
+    rows.push(`
+      <div class="item-card column" data-jump="skin-view" style="cursor:pointer;">
+        <div class="item-top">
+          <span class="pill pill-sage">Skincare</span>
+          <span class="small">${escapeHtml(parts.join(" · ") || "Registrado")}</span>
+        </div>
+        ${ctx.skincare_notes ? `<div class="muted small">${escapeHtml(ctx.skincare_notes)}</div>` : ""}
+      </div>
+    `);
+  }
+
   const dayHabits = state.habitLogs.filter((l) => l.log_date === d);
   if (dayHabits.length) {
     const names = dayHabits
@@ -637,7 +683,7 @@ function renderInsights() {
   `;
 }
 
-// ==================== 2. HÁBITOS (REFORMADO) ====================
+// ==================== 2. HÁBITOS ====================
 
 function renderHabitsView() {
   document.getElementById("habit-date").value = state.selectedDate;
@@ -667,7 +713,6 @@ function renderHabitsView() {
   document.getElementById("hab-kpi-rate").textContent = `${avgRate}%`;
   document.getElementById("hab-kpi-logs").textContent = String(state.habitLogs.length);
 
-  // Filtro de hábitos no histórico
   const filterHabSel = document.getElementById("hab-filter-habit");
   const prevHab = filterHabSel.value;
   filterHabSel.innerHTML =
@@ -675,7 +720,6 @@ function renderHabitsView() {
     state.habits.map((h) => `<option value="${h.id}">${escapeHtml(h.name)}</option>`).join("");
   filterHabSel.value = prevHab;
 
-  // Lista principal
   const listEl = document.getElementById("habits-list");
   if (!state.habits.length) {
     listEl.innerHTML = `<p class="muted small">Nenhum hábito cadastrado. Clique em <strong>+ Novo Hábito</strong> no topo.</p>`;
@@ -802,11 +846,92 @@ function renderHabitChipSelector(containerId, selectedSet) {
     .join("");
 }
 
-// ==================== 3. PELE & SKINCARE (REFORMADO) ====================
+// ==================== 3. PELE & SKINCARE (ROTINA ATIVA + HISTÓRICO DE CHECK-INS) ====================
+
+function renderSkinRoutineBlock(items, emptyMsg) {
+  if (!items || !items.length) {
+    return `<p class="muted small">${emptyMsg}</p>`;
+  }
+  return items
+    .map((item, idx) => {
+      const paused = !item.active_today;
+      const pillCls = paused ? "pill-neutral" : item.used ? "pill-sage" : "pill-violet";
+      const btnCls = item.used ? "btn-secondary" : "btn-primary";
+      const btnLbl = item.used ? "✓ Usado" : "Usar agora";
+      return `
+        <div class="item-card column" style="${paused ? "opacity:0.62;" : item.used ? "border-left:3px solid #16a34a;" : ""}">
+          <div class="item-top">
+            <div style="flex:1;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <span class="pill pill-neutral">Passo ${idx + 1}</span>
+                <strong>${escapeHtml(item.name)}</strong>
+                <span class="pill ${pillCls}">${escapeHtml(item.schedule_label)}</span>
+              </div>
+              ${item.usage_instructions ? `<div class="small" style="margin-top:3px;">${escapeHtml(item.usage_instructions)}</div>` : ""}
+              ${item.notes ? `<div class="muted small" style="margin-top:3px;">Obs: ${escapeHtml(item.notes)}</div>` : ""}
+            </div>
+            <button type="button" class="${btnCls}" data-toggle-prod-use="${item.id}" data-slot="${item.slot}" style="white-space:nowrap;">
+              ${paused && !item.used ? "Usar mesmo assim" : btnLbl}
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderSkinCheckinsHistory() {
+  const listEl = document.getElementById("skin-checkins-history");
+  const countEl = document.getElementById("skin-checkins-count");
+  if (!listEl) return;
+
+  const skinContexts = (state.contexts || [])
+    .filter((c) => c.skincare_morning || c.skincare_night || c.skin_oiliness || c.skin_sensitivity || c.skincare_notes)
+    .sort((a, b) => b.context_date.localeCompare(a.context_date));
+
+  if (countEl) {
+    countEl.textContent = `${skinContexts.length} dia(s) registrado(s)`;
+  }
+
+  if (!skinContexts.length) {
+    listEl.innerHTML = `<p class="muted small">Nenhum check-in de pele registrado ainda. Marque os produtos usados acima ou preencha oleosidade/sensibilidade.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = skinContexts
+    .slice(0, 30)
+    .map((c) => {
+      const isSelected = c.context_date === state.selectedDate;
+      const isToday = c.context_date === todayIso;
+      return `
+        <div class="item-card column" style="${isSelected ? "border-left:3px solid var(--violet, #7c3aed);" : ""}">
+          <div class="item-top">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+              <strong>${formatDateBR(c.context_date)}${isToday ? " (Hoje)" : ""}</strong>
+              <span class="pill ${c.skincare_morning ? "pill-sage" : "pill-neutral"}">Manhã ${c.skincare_morning ? "✓" : "—"}</span>
+              <span class="pill ${c.skincare_night ? "pill-violet" : "pill-neutral"}">Noite ${c.skincare_night ? "✓" : "—"}</span>
+              ${c.skin_oiliness ? `<span class="pill pill-amber">Oleosidade: ${escapeHtml(OILINESS_LABELS[c.skin_oiliness] || c.skin_oiliness)}</span>` : ""}
+              ${c.skin_sensitivity ? `<span class="pill pill-coral">Sensibilidade: ${escapeHtml(SENSITIVITY_LABELS[c.skin_sensitivity] || c.skin_sensitivity)}</span>` : ""}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="btn-chip" data-open-skin-date="${c.context_date}">${isSelected ? "Selecionado" : "Abrir dia"}</button>
+              <button type="button" class="btn-delete" data-clear-skin-checkin="${c.context_date}">Limpar</button>
+            </div>
+          </div>
+          ${c.skincare_notes ? `<div class="small muted">${escapeHtml(c.skincare_notes)}</div>` : ""}
+        </div>
+      `;
+    })
+    .join("");
+}
 
 function renderSkinView() {
   const ins = state.insights;
   const ctx = state.contexts.find((c) => c.context_date === state.selectedDate);
+  const rt = state.skinRoutine || { morning: [], night: [], washes_today: 0 };
+
+  const skinDatePicker = document.getElementById("skin-date-picker");
+  if (skinDatePicker) skinDatePicker.value = state.selectedDate;
 
   document.getElementById("skin-kpi-active").textContent = String(ins?.active_acne_count ?? 0);
   document.getElementById("skin-kpi-active-sub").textContent =
@@ -816,20 +941,48 @@ function renderSkinView() {
   document.getElementById("skin-kpi-heal").textContent =
     ins?.avg_days_to_resolve ? `${ins.avg_days_to_resolve} dia(s)` : "—";
 
-  const am = ctx?.skincare_morning;
-  const pm = ctx?.skincare_night;
+  const am = Boolean(ctx?.skincare_morning);
+  const pm = Boolean(ctx?.skincare_night);
   document.getElementById("skin-kpi-routine").textContent =
     am && pm ? "Manhã + Noite" : am ? "Só Manhã" : pm ? "Só Noite" : "Pendente";
   document.getElementById("skin-kpi-routine-sub").textContent =
-    ctx?.skin_oiliness ? `Oleosidade: ${ctx.skin_oiliness}` : formatDateBR(state.selectedDate);
+    ctx?.skin_oiliness ? `Oleosidade: ${OILINESS_LABELS[ctx.skin_oiliness] || ctx.skin_oiliness}` : formatDateBR(state.selectedDate);
 
-  document.getElementById("skin-ctx-date-label").textContent = formatDateBR(state.selectedDate);
+  const dateLbl = document.getElementById("skin-ctx-date-label");
+  if (dateLbl) {
+    dateLbl.innerHTML = `${escapeHtml(formatDateBR(state.selectedDate))} ${(am || pm) ? `<span class="pill pill-sage" style="margin-left:6px;">Sincronizado automaticamente</span>` : ""}`;
+  }
+
   document.getElementById("skin-oiliness").value = ctx?.skin_oiliness || "";
   document.getElementById("skin-sensitivity").value = ctx?.skin_sensitivity || "";
-  document.getElementById("skin-am-check").checked = Boolean(am);
-  document.getElementById("skin-pm-check").checked = Boolean(pm);
+  document.getElementById("skin-am-check").checked = am;
+  document.getElementById("skin-pm-check").checked = pm;
   document.getElementById("skin-routine-notes").value = ctx?.skincare_notes || "";
 
+  const washesBadge = document.getElementById("skin-washes-badge");
+  if (washesBadge) {
+    const w = rt.washes_today || 0;
+    washesBadge.textContent = `Lavagens hoje: ${w}/2`;
+    washesBadge.className = `pill ${w > 2 ? "pill-danger" : w === 2 ? "pill-sage" : "pill-neutral"}`;
+  }
+
+  const amEl = document.getElementById("skin-routine-am-list");
+  if (amEl) {
+    amEl.innerHTML = renderSkinRoutineBlock(
+      rt.morning,
+      "Nenhum produto da manhã. Clique em <strong>Carregar Rotina Base</strong> no topo."
+    );
+  }
+
+  const pmEl = document.getElementById("skin-routine-pm-list");
+  if (pmEl) {
+    pmEl.innerHTML = renderSkinRoutineBlock(
+      rt.night,
+      "Nenhum produto da noite. Clique em <strong>Carregar Rotina Base</strong> no topo."
+    );
+  }
+
+  renderSkinCheckinsHistory();
   renderSkinEntriesList();
   renderProductsShelf("skin");
 }
@@ -893,45 +1046,49 @@ function renderSkinEntriesList() {
     .join("");
 }
 
-// ==================== 4. CABELO (REFORMADO) ====================
+// ==================== 4. CABELO ====================
 
 function renderHairView() {
   const ins = state.insights;
   const h = ins?.hair_30d_counts || { H: 0, N: 0, R: 0 };
   const last = state.hairLogs[0];
 
-  document.getElementById("hair-kpis").innerHTML = `
-    <div class="kpi-card">
-      <span class="kpi-label">Último Cuidado</span>
-      <strong class="kpi-value">${last ? escapeHtml(last.treatment_type) : "—"}</strong>
-      <span class="kpi-sub">${ins?.hair_days_since_last !== null && ins?.hair_days_since_last !== undefined ? `Há ${ins.hair_days_since_last} dia(s)` : "Sem registros"}</span>
-    </div>
-    <div class="kpi-card">
-      <span class="kpi-label">Cronograma (30 dias)</span>
-      <strong class="kpi-value">H:${h.H} · N:${h.N} · R:${h.R}</strong>
-      <span class="kpi-sub">Hidratação · Nutrição · Reconstrução</span>
-    </div>
-    <div class="kpi-card">
-      <span class="kpi-label">Próxima Etapa Sugerida</span>
-      <strong class="kpi-value">${escapeHtml(ins?.hair_next_suggestion || "Hidratação")}</strong>
-      <span class="kpi-sub">Baseado no equilíbrio do mês</span>
-    </div>
-  `;
+  const kpisEl = document.getElementById("hair-kpis");
+  if (kpisEl) {
+    kpisEl.innerHTML = `
+      <div class="kpi-card">
+        <span class="kpi-label">Último Cuidado</span>
+        <strong class="kpi-value">${last ? escapeHtml(last.treatment_type) : "—"}</strong>
+        <span class="kpi-sub">${ins?.hair_days_since_last !== null && ins?.hair_days_since_last !== undefined ? `Há ${ins.hair_days_since_last} dia(s)` : "Sem registros"}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Cronograma (30 dias)</span>
+        <strong class="kpi-value">H:${h.H} · N:${h.N} · R:${h.R}</strong>
+        <span class="kpi-sub">Hidratação · Nutrição · Reconstrução</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Próxima Etapa Sugerida</span>
+        <strong class="kpi-value">${escapeHtml(ins?.hair_next_suggestion || "Hidratação")}</strong>
+        <span class="kpi-sub">Baseado no equilíbrio do mês</span>
+      </div>
+    `;
+  }
 
-  // Seletor de produtos capilares dentro do modal
   const hairProds = state.products.filter((p) => p.area === "hair");
   const selEl = document.getElementById("hair-product-selector");
-  selEl.innerHTML = hairProds.length
-    ? hairProds
-        .map(
-          (p) => `
-          <button type="button" class="select-chip ${state.selectedHairProducts.has(p.id) ? "selected" : ""}" data-chip-target="hair-product-selector" data-chip-id="${p.id}">
-            ${escapeHtml(p.name)}
-          </button>
-        `
-        )
-        .join("")
-    : `<span class="muted small">Cadastre seus produtos na aba "Meus Produtos de Cabelo".</span>`;
+  if (selEl) {
+    selEl.innerHTML = hairProds.length
+      ? hairProds
+          .map(
+            (p) => `
+            <button type="button" class="select-chip ${state.selectedHairProducts.has(p.id) ? "selected" : ""}" data-chip-target="hair-product-selector" data-chip-id="${p.id}">
+              ${escapeHtml(p.name)}
+            </button>
+          `
+          )
+          .join("")
+      : `<span class="muted small">Cadastre seus produtos na aba "Meus Produtos de Cabelo".</span>`;
+  }
 
   renderHairLogsList();
   renderProductsShelf("hair");
@@ -1008,7 +1165,7 @@ function renderProductsShelf(area) {
         <div class="product-card">
           <div class="item-top">
             <div style="min-width:0;">
-              <strong>${escapeHtml(p.name)}</strong>
+              <strong>#${p.step_order || 1} ${escapeHtml(p.name)}</strong>
               ${p.brand ? `<div class="muted small">${escapeHtml(p.brand)}</div>` : ""}
             </div>
             <button class="pill clickable-status ${cls}" data-cycle-prod-status="${p.id}" data-current-status="${p.status}" title="Clique para alternar status">
@@ -1018,7 +1175,9 @@ function renderProductsShelf(area) {
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <span class="pill pill-neutral">${escapeHtml(p.subcategory)}</span>
             ${p.routine_slot ? `<span class="pill pill-violet">${escapeHtml(p.routine_slot)}</span>` : ""}
+            ${p.frequency ? `<span class="pill pill-neutral">${escapeHtml(FREQ_LABELS[p.frequency] || p.frequency)}</span>` : ""}
           </div>
+          ${p.usage_instructions ? `<div class="small" style="margin-top:4px;"><strong>Como usar:</strong> ${escapeHtml(p.usage_instructions)}</div>` : ""}
           ${p.started_date ? `<div class="muted small">Em uso desde: ${formatDateBR(p.started_date)}</div>` : ""}
           ${p.notes ? `<div class="small muted">${escapeHtml(p.notes)}</div>` : ""}
           <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:auto; padding-top:4px;">
@@ -1056,10 +1215,15 @@ function openProductModal(area, existingProduct = null) {
     document.getElementById("prod-brand").value = existingProduct.brand || "";
     document.getElementById("prod-subcat").value = existingProduct.subcategory || "";
     document.getElementById("prod-slot").value = existingProduct.routine_slot || "";
+    document.getElementById("prod-order").value = existingProduct.step_order || 1;
+    document.getElementById("prod-freq").value = existingProduct.frequency || "daily";
+    document.getElementById("prod-usage").value = existingProduct.usage_instructions || "";
     document.getElementById("prod-status").value = existingProduct.status || "em_teste";
     document.getElementById("prod-started").value = existingProduct.started_date || "";
     document.getElementById("prod-notes").value = existingProduct.notes || "";
   } else {
+    document.getElementById("prod-order").value = 1;
+    document.getElementById("prod-freq").value = "daily";
     document.getElementById("prod-started").value = todayIso;
   }
 
@@ -1180,9 +1344,62 @@ function renderSessionsList() {
     : `<p class="muted small">Nenhuma sessão registrada.</p>`;
 }
 
+// ==================== AUTO-SAVE CHECK-IN DA PELE ====================
+
+async function saveSkinCheckinAuto(silent = false) {
+  try {
+    await apiFetch("/api/selfcare/context", {
+      method: "POST",
+      body: {
+        context_date: state.selectedDate,
+        skin_oiliness: document.getElementById("skin-oiliness").value || null,
+        skin_sensitivity: document.getElementById("skin-sensitivity").value || null,
+        skincare_morning: document.getElementById("skin-am-check").checked,
+        skincare_night: document.getElementById("skin-pm-check").checked,
+        skincare_notes: document.getElementById("skin-routine-notes").value.trim() || null,
+      },
+    });
+    await refreshAll();
+    if (!silent) showToast("Check-in da pele atualizado!", "success");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+["skin-oiliness", "skin-sensitivity", "skin-am-check", "skin-pm-check"].forEach((id) => {
+  document.getElementById(id)?.addEventListener("change", () => saveSkinCheckinAuto(false));
+});
+
 // ==================== EVENTOS ====================
 
-// Abertura dos modais de Hábitos, Pele, Cabelo e Produtos
+async function changeSelectedDate(newIso) {
+  state.selectedDate = newIso;
+  await loadSkinRoutineForDate();
+  renderHabitsView();
+  renderHubView();
+  renderSkinView();
+}
+
+document.getElementById("skin-date-picker")?.addEventListener("change", async (e) => {
+  if (e.target.value) await changeSelectedDate(e.target.value);
+});
+document.getElementById("skin-prev-day")?.addEventListener("click", () => changeSelectedDate(shiftDate(state.selectedDate, -1)));
+document.getElementById("skin-next-day")?.addEventListener("click", () => changeSelectedDate(shiftDate(state.selectedDate, 1)));
+document.getElementById("skin-today-btn")?.addEventListener("click", () => changeSelectedDate(todayIso));
+
+document.getElementById("skin-seed-routine-btn")?.addEventListener("click", async () => {
+  try {
+    const res = await apiFetch("/api/selfcare/products/seed-routine", { method: "POST" });
+    await refreshAll();
+    showToast(
+      res.added > 0 ? `Rotina carregada! ${res.added} produtos adicionados.` : "Sua rotina base já está carregada.",
+      "success"
+    );
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+});
+
 document.getElementById("hab-open-new-modal").addEventListener("click", () => {
   document.getElementById("habit-form").reset();
   document.getElementById("habit-category").value = "Saúde";
@@ -1246,13 +1463,10 @@ document.getElementById("hub-next-month").addEventListener("click", () => {
   if (state.hubMonth > 11) { state.hubMonth = 0; state.hubYear += 1; }
   renderHubView();
 });
-document.getElementById("hub-today-btn").addEventListener("click", () => {
-  state.selectedDate = todayIso;
+document.getElementById("hub-today-btn").addEventListener("click", async () => {
   state.hubYear = new Date().getFullYear();
   state.hubMonth = new Date().getMonth();
-  renderHubView();
-  renderHabitsView();
-  renderSkinView();
+  await changeSelectedDate(todayIso);
 });
 
 document.getElementById("cycle-prev-month").addEventListener("click", () => {
@@ -1266,21 +1480,12 @@ document.getElementById("cycle-next-month").addEventListener("click", () => {
   renderCycleView();
 });
 
-document.getElementById("habit-date").addEventListener("change", (e) => {
-  if (e.target.value) { state.selectedDate = e.target.value; renderHabitsView(); renderHubView(); renderSkinView(); }
+document.getElementById("habit-date").addEventListener("change", async (e) => {
+  if (e.target.value) await changeSelectedDate(e.target.value);
 });
-document.getElementById("habit-prev-day").addEventListener("click", () => {
-  state.selectedDate = shiftDate(state.selectedDate, -1);
-  renderHabitsView(); renderHubView(); renderSkinView();
-});
-document.getElementById("habit-next-day").addEventListener("click", () => {
-  state.selectedDate = shiftDate(state.selectedDate, 1);
-  renderHabitsView(); renderHubView(); renderSkinView();
-});
-document.getElementById("habit-today-btn").addEventListener("click", () => {
-  state.selectedDate = todayIso;
-  renderHabitsView(); renderHubView(); renderSkinView();
-});
+document.getElementById("habit-prev-day").addEventListener("click", () => changeSelectedDate(shiftDate(state.selectedDate, -1)));
+document.getElementById("habit-next-day").addEventListener("click", () => changeSelectedDate(shiftDate(state.selectedDate, 1)));
+document.getElementById("habit-today-btn").addEventListener("click", () => changeSelectedDate(todayIso));
 
 document.getElementById("habit-mode").addEventListener("change", (e) => {
   document.getElementById("habit-numeric-fields").classList.toggle("hidden", e.target.value !== "numeric");
@@ -1288,6 +1493,56 @@ document.getElementById("habit-mode").addEventListener("change", (e) => {
 
 // Cliques delegados globais
 document.addEventListener("click", async (e) => {
+  const openSkinDate = e.target.closest("[data-open-skin-date]");
+  if (openSkinDate) {
+    await changeSelectedDate(openSkinDate.dataset.openSkinDate);
+    document.getElementById("skin-view")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+
+  const clearSkinCheckin = e.target.closest("[data-clear-skin-checkin]");
+  if (clearSkinCheckin) {
+    const dt = clearSkinCheckin.dataset.clearSkinCheckin;
+    try {
+      await apiFetch("/api/selfcare/context", {
+        method: "POST",
+        body: {
+          context_date: dt,
+          skincare_morning: false,
+          skincare_night: false,
+          skin_oiliness: null,
+          skin_sensitivity: null,
+          skincare_notes: null,
+        },
+      });
+      await refreshAll();
+      showToast(`Check-in da pele de ${formatDateBR(dt)} limpo.`, "success");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+    return;
+  }
+
+  const toggleUse = e.target.closest("[data-toggle-prod-use]");
+  if (toggleUse) {
+    const pid = toggleUse.dataset.toggleProdUse;
+    const slot = toggleUse.dataset.slot;
+    try {
+      const res = await apiFetch(`/api/selfcare/products/${pid}/toggle-use`, {
+        method: "POST",
+        body: { usage_date: state.selectedDate, slot },
+      });
+      await refreshAll();
+      showToast(
+        res.used ? "Uso registrado e check-in da pele atualizado!" : "Uso desmarcado e check-in atualizado.",
+        "success"
+      );
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+    return;
+  }
+
   const jump = e.target.closest("[data-jump]");
   if (jump) {
     switchView(jump.dataset.jump);
@@ -1311,10 +1566,7 @@ document.addEventListener("click", async (e) => {
   if (cell) {
     const dt = cell.dataset.calDate;
     if (cell.dataset.calMode === "hub") {
-      state.selectedDate = dt;
-      renderHubView();
-      renderHabitsView();
-      renderSkinView();
+      await changeSelectedDate(dt);
     } else {
       state.cycleSelectedDate = dt;
       renderCycleView();
@@ -1423,7 +1675,6 @@ document.addEventListener("click", async (e) => {
     return;
   }
 
-  // Exclusões com toast desfazer
   const deletes = [
     ["deleteHabit", "/api/habits/", "Excluir hábito?", "Todo o histórico de check-ins desse hábito será removido.", true],
     ["deleteHabitLog", "/api/habits/logs/", "Excluindo check-in...", null, false],
@@ -1495,23 +1746,7 @@ document.getElementById("day-context-form").addEventListener("submit", async (e)
 
 document.getElementById("skin-routine-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  try {
-    await apiFetch("/api/selfcare/context", {
-      method: "POST",
-      body: {
-        context_date: state.selectedDate,
-        skin_oiliness: document.getElementById("skin-oiliness").value || null,
-        skin_sensitivity: document.getElementById("skin-sensitivity").value || null,
-        skincare_morning: document.getElementById("skin-am-check").checked,
-        skincare_night: document.getElementById("skin-pm-check").checked,
-        skincare_notes: document.getElementById("skin-routine-notes").value.trim() || null,
-      },
-    });
-    await refreshAll();
-    showToast("Check-in da pele salvo!", "success");
-  } catch (err) {
-    showToast(err.message, "danger");
-  }
+  await saveSkinCheckinAuto(false);
 });
 
 document.getElementById("habit-form").addEventListener("submit", async (e) => {
@@ -1627,12 +1862,17 @@ document.getElementById("hair-form").addEventListener("submit", async (e) => {
 document.getElementById("product-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const editId = document.getElementById("prod-edit-id").value;
+  const freq = document.getElementById("prod-freq").value || "daily";
   const payload = {
     name: document.getElementById("prod-name").value.trim(),
     brand: document.getElementById("prod-brand").value.trim() || null,
     area: document.getElementById("prod-area").value,
     subcategory: document.getElementById("prod-subcat").value.trim(),
     routine_slot: document.getElementById("prod-slot").value || null,
+    step_order: Number(document.getElementById("prod-order").value || 1),
+    frequency: freq,
+    adaptation_days: freq === "adaptation_14d" ? 14 : 0,
+    usage_instructions: document.getElementById("prod-usage").value.trim() || null,
     status: document.getElementById("prod-status").value,
     started_date: document.getElementById("prod-started").value || null,
     notes: document.getElementById("prod-notes").value.trim() || null,

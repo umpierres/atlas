@@ -154,8 +154,12 @@ class Product(Base):
     name = Column(String(140), nullable=False)
     brand = Column(String(100), nullable=True)
     area = Column(String(20), nullable=False)  # "skin" ou "hair"
-    subcategory = Column(String(60), nullable=False)  # Ex: Sérum, Protetor, Máscara H, Shampoo
-    routine_slot = Column(String(30), nullable=True)  # manha, noite, ambos, tratamento
+    subcategory = Column(String(60), nullable=False)  # Ex: Gel de limpeza, Hidratante, Protetor solar
+    routine_slot = Column(String(30), nullable=True)  # Manhã, Noite, Manhã e Noite, Pontual / Semanal
+    step_order = Column(Integer, default=1, nullable=False)
+    frequency = Column(String(30), default="daily", nullable=False)  # daily, alternate_days, adaptation_14d, weekly
+    adaptation_days = Column(Integer, default=0, nullable=False)
+    usage_instructions = Column(Text, nullable=True)
     status = Column(String(20), default="em_teste", nullable=False)  # aprovado, em_teste, reprovado
     started_date = Column(Date, nullable=True)
     notes = Column(Text, nullable=True)
@@ -166,6 +170,19 @@ class Product(Base):
         secondary=hair_log_products,
         back_populates="products",
     )
+
+
+class ProductUsageLog(Base):
+    __tablename__ = "product_usage_logs"
+    __table_args__ = (
+        UniqueConstraint("product_id", "usage_date", "slot", name="uq_product_usage_day_slot"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    usage_date = Column(Date, default=date.today, nullable=False, index=True)
+    slot = Column(String(20), nullable=False)  # "morning", "night", "hair"
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
 
 
 # ==================== PELE & ESPINHAS ====================
@@ -243,6 +260,7 @@ class HairLog(Base):
     def product_names(self) -> list[str]:
         return [p.name for p in self.products]
 
+
 # ==================== FINANCEIRO ====================
 
 class FinanceAccount(Base):
@@ -252,7 +270,7 @@ class FinanceAccount(Base):
     name = Column(String(100), nullable=False)
     account_type = Column(String(30), default="checking", nullable=False)  # checking, wallet, savings, credit_card
     initial_balance = Column(Float, default=0.0, nullable=False)
-    balance_reference_date = Column(Date, nullable=True)  # Lançamentos anteriores a esta data não alteram o saldo
+    balance_reference_date = Column(Date, nullable=True)
     is_default = Column(Boolean, default=False, nullable=False)
     credit_limit = Column(Float, nullable=True)
     closing_day = Column(Integer, nullable=True)
@@ -332,14 +350,16 @@ class FinanceTransaction(Base):
     @property
     def goal_name(self) -> str | None:
         return self.goal.name if self.goal else None
+
+
 # ==================== VEÍCULOS ====================
 
 class Vehicle(Base):
     __tablename__ = "vehicles"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(100), nullable=False)  # Ex: "MT-03", "Meu Carro"
-    vehicle_type = Column(String(20), default="moto", nullable=False)  # moto, carro, outro
+    name = Column(String(100), nullable=False)
+    vehicle_type = Column(String(20), default="moto", nullable=False)
     brand = Column(String(60), nullable=True)
     model = Column(String(80), nullable=True)
     year = Column(Integer, nullable=True)
@@ -374,13 +394,13 @@ class VehicleMaintenance(Base):
     vehicle_id = Column(Integer, ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False)
     service_date = Column(Date, default=date.today, nullable=False, index=True)
     odometer_km = Column(Integer, nullable=True)
-    category = Column(String(60), nullable=False)  # Troca de óleo, Revisão, Pneus, Freios, Relação, etc.
+    category = Column(String(60), nullable=False)
     description = Column(String(200), nullable=False)
     cost = Column(Float, default=0.0, nullable=False)
     shop_name = Column(String(120), nullable=True)
     next_due_km = Column(Integer, nullable=True)
     next_due_date = Column(Date, nullable=True, index=True)
-    status = Column(String(20), default="done", nullable=False)  # done, scheduled
+    status = Column(String(20), default="done", nullable=False)
     finance_tx_id = Column(Integer, nullable=True)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
@@ -421,11 +441,11 @@ class VehicleDocument(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     vehicle_id = Column(Integer, ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False)
-    doc_type = Column(String(40), nullable=False)  # IPVA, Licenciamento, Seguro, Multa, CNH, Parcela, Outro
+    doc_type = Column(String(40), nullable=False)
     title = Column(String(160), nullable=False)
     due_date = Column(Date, nullable=False, index=True)
     amount = Column(Float, default=0.0, nullable=False)
-    status = Column(String(20), default="pending", nullable=False)  # pending, paid
+    status = Column(String(20), default="pending", nullable=False)
     finance_tx_id = Column(Integer, nullable=True)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
@@ -435,6 +455,7 @@ class VehicleDocument(Base):
     @property
     def vehicle_name(self) -> str:
         return self.vehicle.name if self.vehicle else ""
+
 
 # ==================== PESSOAS (PERSONAL CRM) ====================
 
@@ -456,34 +477,58 @@ class Person(Base):
     address = Column(String(240), nullable=True)
 
     # Medidas — Calçados & Acessórios
-    shoe_size = Column(String(20), nullable=True)       # Ex: "37"
-    foot_cm = Column(String(20), nullable=True)         # Ex: "24,5 cm"
-    ring_size = Column(String(20), nullable=True)       # Ex: "16 (anelar)"
-    ring_details = Column(String(200), nullable=True)   # Ex: "Anelar esq: 15 | Indicador: 17 | Médio: 18"
-    wrist_size = Column(String(30), nullable=True)      # Ex: "15 cm"
-    neck_size = Column(String(30), nullable=True)       # Ex: "Colar 45 cm"
-    head_size = Column(String(30), nullable=True)       # Ex: "Capacete 56"
+    shoe_size = Column(String(20), nullable=True)
+    foot_cm = Column(String(20), nullable=True)
+    shoe_eu_us = Column(String(30), nullable=True)
+    ring_size = Column(String(20), nullable=True)
+    ring_details = Column(String(200), nullable=True)
+    wrist_size = Column(String(30), nullable=True)
+    neck_size = Column(String(30), nullable=True)
+    head_size = Column(String(30), nullable=True)
 
     # Medidas — Roupas
-    shirt_size = Column(String(20), nullable=True)      # Ex: "P / M"
-    pants_size = Column(String(20), nullable=True)      # Ex: "38"
-    dress_size = Column(String(20), nullable=True)      # Ex: "P"
-    jacket_size = Column(String(20), nullable=True)     # Ex: "M"
-    underwear_size = Column(String(40), nullable=True)  # Ex: "Sutiã 42 / P"
+    shirt_size = Column(String(20), nullable=True)
+    pants_size = Column(String(20), nullable=True)
+    dress_size = Column(String(20), nullable=True)
+    jacket_size = Column(String(20), nullable=True)
+    underwear_size = Column(String(40), nullable=True)
 
     # Medidas — Corporais & Extras
-    height = Column(String(20), nullable=True)          # Ex: "1,65 m"
-    bust_cm = Column(String(20), nullable=True)         # Ex: "88 cm"
-    waist_cm = Column(String(20), nullable=True)        # Ex: "68 cm"
-    hip_cm = Column(String(20), nullable=True)          # Ex: "96 cm"
+    height = Column(String(20), nullable=True)
+    weight = Column(String(20), nullable=True)
+    bust_cm = Column(String(20), nullable=True)
+    waist_cm = Column(String(20), nullable=True)
+    hip_cm = Column(String(20), nullable=True)
+    shoulder_cm = Column(String(20), nullable=True)
+    arm_cm = Column(String(20), nullable=True)
+    thigh_cm = Column(String(20), nullable=True)
+    inseam_cm = Column(String(20), nullable=True)
+    bust_upper_cm = Column(String(20), nullable=True)
+    bust_under_cm = Column(String(20), nullable=True)
+    thigh_left_cm = Column(String(20), nullable=True)
+    thigh_right_cm = Column(String(20), nullable=True)
+    thighs_together_cm = Column(String(20), nullable=True)
+    calf_cm = Column(String(20), nullable=True)
+    bicep_cm = Column(String(20), nullable=True)
+    forearm_cm = Column(String(20), nullable=True)
+    hips_max_cm = Column(String(20), nullable=True)
+    torso_length_cm = Column(String(20), nullable=True)
+    foot_left_cm = Column(String(20), nullable=True)
+    foot_right_cm = Column(String(20), nullable=True)
     other_sizes = Column(String(200), nullable=True)
 
-    # Resumo rápido de gostos & restrições
+    # Resumo rápido de gostos, restrições & informações específicas
     favorite_color = Column(String(80), nullable=True)
     favorite_food = Column(String(160), nullable=True)
     likes = Column(Text, nullable=True)
     dislikes = Column(Text, nullable=True)
     allergies = Column(String(240), nullable=True)
+    pix_key = Column(String(140), nullable=True)
+    zodiac_sign = Column(String(30), nullable=True)
+    blood_type = Column(String(15), nullable=True)
+    clothing_style = Column(String(200), nullable=True)
+    perfume_preference = Column(String(160), nullable=True)
+    important_details = Column(Text, nullable=True)
 
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
@@ -508,6 +553,11 @@ class Person(Base):
         back_populates="person",
         cascade="all, delete-orphan",
     )
+    links = relationship(
+        "PersonLink",
+        back_populates="person",
+        cascade="all, delete-orphan",
+    )
 
 
 class PersonPreference(Base):
@@ -515,11 +565,11 @@ class PersonPreference(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     person_id = Column(Integer, ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True)
-    category = Column(String(60), nullable=False)       # Comidas, Música, Livros, Filmes & Séries, Jogos, etc.
-    subcategory = Column(String(60), nullable=False)    # Doces, Salgados, Bebidas, Títulos, Artistas, etc.
-    sentiment = Column(String(20), default="love", nullable=False)  # love, like, wishlist, dislike, hate
-    title = Column(String(180), nullable=False)         # O item em si
-    notes = Column(String(240), nullable=True)          # Autor, banda, detalhe, onde vende...
+    category = Column(String(60), nullable=False)
+    subcategory = Column(String(60), nullable=False)
+    sentiment = Column(String(20), default="love", nullable=False)
+    title = Column(String(180), nullable=False)
+    notes = Column(String(240), nullable=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
 
     person = relationship("Person", back_populates="preferences")
@@ -567,15 +617,30 @@ class PersonImportantDate(Base):
 
     person = relationship("Person", back_populates="important_dates")
 
-    # ==================== ACADEMIA ====================
+
+class PersonLink(Base):
+    __tablename__ = "person_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    person_id = Column(Integer, ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = Column(String(40), default="Link", nullable=False)
+    title = Column(String(160), nullable=False)
+    url = Column(String(500), nullable=True)
+    notes = Column(String(300), nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    person = relationship("Person", back_populates="links")
+
+
+# ==================== ACADEMIA ====================
 
 class WorkoutPlan(Base):
     __tablename__ = "workout_plans"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(120), nullable=False)  # Ex: "Treino A — Inferiores"
-    focus = Column(String(80), nullable=True)   # Ex: "Glúteo e Posterior"
-    day_suggestion = Column(String(60), nullable=True)  # Ex: "Seg / Qui"
+    name = Column(String(120), nullable=False)
+    focus = Column(String(80), nullable=True)
+    day_suggestion = Column(String(60), nullable=True)
     notes = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
@@ -614,7 +679,7 @@ class WorkoutLog(Base):
     workout_date = Column(Date, default=date.today, nullable=False, index=True)
     duration_minutes = Column(Integer, nullable=True)
     cardio_minutes = Column(Integer, default=0, nullable=False)
-    effort_rating = Column(Integer, default=4, nullable=False)  # 1 a 5
+    effort_rating = Column(Integer, default=4, nullable=False)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
 

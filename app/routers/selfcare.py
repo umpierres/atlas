@@ -5,9 +5,9 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session, joinedload
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import inspect, text
+from sqlalchemy.orm import Session, joinedload
 
 from app import models, schemas
 from app.database import get_db
@@ -17,6 +17,140 @@ router = APIRouter(prefix="/api/selfcare", tags=["Self-Care"])
 SKIN_UPLOADS_DIR = Path("uploads/skin")
 SKIN_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 PERIOD_FLOW_LEVELS = {"light", "moderate", "heavy"}
+
+_PRODUCT_SCHEMA_CHECKED = False
+
+DEFAULT_SKIN_ROUTINE = [
+    {
+        "name": "Neutrogena Acne Proofing",
+        "brand": "Neutrogena",
+        "area": "skin",
+        "subcategory": "Gel de limpeza",
+        "routine_slot": "Manhã e Noite",
+        "step_order": 1,
+        "frequency": "daily",
+        "adaptation_days": 0,
+        "usage_instructions": "Molhe o rosto com água fria ou morna, passe uma quantidade pequena (tamanho de uma moeda) e massageie suavemente por ~30 segundos (testa, nariz e queixo). Enxágue bem e seque dando batidinhas com toalha limpa, sem esfregar. À noite, seque muito bem antes do ácido.",
+        "status": "aprovado",
+        "notes": "Não lavar o rosto mais de 2x ao dia (manhã e noite) para evitar efeito rebote.",
+    },
+    {
+        "name": "Zella Gel",
+        "brand": "Zella",
+        "area": "skin",
+        "subcategory": "Ácido / Tratamento",
+        "routine_slot": "Noite",
+        "step_order": 2,
+        "frequency": "adaptation_14d",
+        "adaptation_days": 14,
+        "usage_instructions": "Com a pele 100% seca, passe uma camada bem fina (~meio dedo de gel) no rosto todo, evitando área dos olhos, cantinhos do nariz e lábios. Espere ~5 minutos secar antes do hidratante.",
+        "status": "em_teste",
+        "notes": "Primeiras 2 semanas: dia sim, dia não. Após 14 dias sem ardência/descamação excessiva, todas as noites. Leve coceirinha inicial é normal.",
+    },
+    {
+        "name": "CeraVe Oil Control",
+        "brand": "CeraVe",
+        "area": "skin",
+        "subcategory": "Hidratante",
+        "routine_slot": "Manhã e Noite",
+        "step_order": 3,
+        "frequency": "daily",
+        "adaptation_days": 0,
+        "usage_instructions": "De manhã: 1 a 2 pumps no rosto todo e espere 1 a 2 min absorver antes do protetor. À noite: espere ~5 min o Zella secar e aplique por cima para evitar ressecamento.",
+        "status": "aprovado",
+        "notes": "Hidratante gel-creme controle de oleosidade.",
+    },
+    {
+        "name": "Episol Sec Acqua",
+        "brand": "Mantecorp",
+        "area": "skin",
+        "subcategory": "Protetor solar",
+        "routine_slot": "Manhã",
+        "step_order": 4,
+        "frequency": "daily",
+        "adaptation_days": 0,
+        "usage_instructions": "Aplique no rosto e pescoço (medida ideal para o rosto: dois dedos cheios de produto). Reaplique à tarde se suar muito ou pegar sol.",
+        "status": "aprovado",
+        "notes": "Obrigatório todos os dias pela manhã.",
+    },
+]
+
+
+def _ensure_product_schema(db: Session) -> None:
+    global _PRODUCT_SCHEMA_CHECKED
+    if _PRODUCT_SCHEMA_CHECKED:
+        return
+    inspector = inspect(db.bind)
+    tables = set(inspector.get_table_names())
+    if "products" in tables:
+        cols = {c["name"] for c in inspector.get_columns("products")}
+        alters = [
+            ("routine_slot", "VARCHAR(30)"),
+            ("step_order", "INTEGER DEFAULT 1"),
+            ("frequency", "VARCHAR(30) DEFAULT 'daily'"),
+            ("adaptation_days", "INTEGER DEFAULT 0"),
+            ("usage_instructions", "TEXT"),
+        ]
+        for col_name, col_type in alters:
+            if col_name not in cols:
+                db.execute(text(f"ALTER TABLE products ADD COLUMN {col_name} {col_type}"))
+                db.commit()
+    models.ProductUsageLog.__table__.create(bind=db.bind, checkfirst=True)
+    _PRODUCT_SCHEMA_CHECKED = True
+
+
+def _schedule_info_for_product(prod: models.Product, target: date) -> Tuple[bool, str]:
+    freq = prod.frequency or "daily"
+    start = prod.started_date or target
+
+    if freq == "weekly":
+        return True, "Pontual / Semanal"
+    if freq == "alternate_days":
+        diff = (target - start).days
+        active = (diff % 2) == 0
+        return active, "Hoje é dia de uso (dia sim, dia não)" if active else "Dia de pausa (dia sim, dia não)"
+    if freq == "adaptation_14d" or (prod.adaptation_days and prod.adaptation_days > 0):
+        adapt = prod.adaptation_days or 14
+        diff = (target - start).days
+        if 0 <= diff < adapt:
+            active = (diff % 2) == 0
+            day_num = diff + 1
+            return (
+                active,
+                f"Adaptação dia {day_num}/{adapt} — Hoje usa"
+                if active
+                else f"Adaptação dia {day_num}/{adapt} — Pausa hoje",
+            )
+        return True, "Todas as noites (adaptação concluída)"
+    return True, "Todos os dias"
+
+
+def _sync_skincare_notes(
+    existing_notes: Optional[str],
+    am_used: List[str],
+    pm_used: List[str],
+) -> Optional[str]:
+    manual_part = ""
+    if existing_notes:
+        if " | Obs: " in existing_notes:
+            manual_part = existing_notes.split(" | Obs: ", 1)[1].strip()
+        elif not existing_notes.startswith("Manhã:") and not existing_notes.startswith("Noite:"):
+            manual_part = existing_notes.strip()
+
+    auto_parts = []
+    if am_used:
+        auto_parts.append(f"Manhã: {', '.join(am_used)}")
+    if pm_used:
+        auto_parts.append(f"Noite: {', '.join(pm_used)}")
+
+    auto_str = " · ".join(auto_parts)
+    if auto_str and manual_part:
+        return f"{auto_str} | Obs: {manual_part}"[:300]
+    if auto_str:
+        return auto_str[:300]
+    if manual_part:
+        return manual_part[:300]
+    return None
 
 
 # ==================== HELPERS DE CICLO E FOTO ====================
@@ -151,23 +285,140 @@ def upsert_daily_context(
     db.refresh(ctx)
     return ctx
 
-_PRODUCT_SCHEMA_CHECKED = False
+
+# ==================== PRATELEIRA DE PRODUTOS & ROTINA ATIVA ====================
+
+@router.post("/products/seed-routine")
+def seed_skin_routine(db: Session = Depends(get_db)):
+    _ensure_product_schema(db)
+    existing = {p.name.lower() for p in db.query(models.Product.name).filter(models.Product.area == "skin").all()}
+    added = 0
+    for item in DEFAULT_SKIN_ROUTINE:
+        if item["name"].lower() not in existing:
+            db.add(models.Product(**item, started_date=date.today()))
+            added += 1
+    db.commit()
+    return {"ok": True, "added": added}
 
 
-def _ensure_product_schema(db: Session) -> None:
-    global _PRODUCT_SCHEMA_CHECKED
-    if _PRODUCT_SCHEMA_CHECKED:
-        return
-    inspector = inspect(db.bind)
-    if "products" in inspector.get_table_names():
-        cols = {c["name"] for c in inspector.get_columns("products")}
-        if "routine_slot" not in cols:
-            db.execute(text("ALTER TABLE products ADD COLUMN routine_slot VARCHAR(30)"))
-            db.commit()
-    _PRODUCT_SCHEMA_CHECKED = True
+@router.get("/routine/today")
+def get_daily_skin_routine(
+    target_date: date = Query(default_factory=date.today),
+    db: Session = Depends(get_db),
+):
+    _ensure_product_schema(db)
+    skin_prods = (
+        db.query(models.Product)
+        .filter(models.Product.area == "skin", models.Product.status != "reprovado")
+        .order_by(models.Product.step_order.asc(), models.Product.id.asc())
+        .all()
+    )
+    used_rows = (
+        db.query(models.ProductUsageLog)
+        .filter(models.ProductUsageLog.usage_date == target_date)
+        .all()
+    )
+    used_set = {(u.product_id, u.slot) for u in used_rows}
+
+    morning = []
+    night = []
+    washes_today = 0
+
+    for p in skin_prods:
+        slot = (p.routine_slot or "").lower()
+        active_today, schedule_label = _schedule_info_for_product(p, target_date)
+        is_cleanser = "limpeza" in (p.subcategory or "").lower() or "sabonete" in (p.subcategory or "").lower()
+
+        base = {
+            "id": p.id,
+            "name": p.name,
+            "brand": p.brand,
+            "subcategory": p.subcategory,
+            "step_order": p.step_order or 1,
+            "frequency": p.frequency or "daily",
+            "active_today": active_today,
+            "schedule_label": schedule_label,
+            "usage_instructions": p.usage_instructions,
+            "notes": p.notes,
+        }
+
+        if "manhã" in slot or "manha" in slot or "ambos" in slot:
+            used_am = (p.id, "morning") in used_set
+            if is_cleanser and used_am:
+                washes_today += 1
+            morning.append({**base, "slot": "morning", "used": used_am})
+
+        if "noite" in slot or "ambos" in slot:
+            used_pm = (p.id, "night") in used_set
+            if is_cleanser and used_pm:
+                washes_today += 1
+            night.append({**base, "slot": "night", "used": used_pm})
+
+    return {
+        "date": target_date.isoformat(),
+        "morning": morning,
+        "night": night,
+        "washes_today": washes_today,
+    }
 
 
-# ==================== PRATELEIRA DE PRODUTOS ====================
+@router.post("/products/{product_id}/toggle-use")
+def toggle_product_usage(
+    product_id: int,
+    payload: schemas.ProductUsageToggle,
+    db: Session = Depends(get_db),
+):
+    _ensure_product_schema(db)
+    prod = db.query(models.Product).filter(models.Product.id == product_id).first()
+    if not prod:
+        raise HTTPException(status_code=404, detail="Produto não encontrado.")
+
+    existing = (
+        db.query(models.ProductUsageLog)
+        .filter(
+            models.ProductUsageLog.product_id == product_id,
+            models.ProductUsageLog.usage_date == payload.usage_date,
+            models.ProductUsageLog.slot == payload.slot,
+        )
+        .first()
+    )
+
+    if existing:
+        db.delete(existing)
+        used = False
+    else:
+        db.add(
+            models.ProductUsageLog(
+                product_id=product_id,
+                usage_date=payload.usage_date,
+                slot=payload.slot,
+            )
+        )
+        used = True
+    db.commit()
+
+    # Sincroniza automaticamente o Check-in da Pele no DailyContext ao usar/desmarcar produtos
+    if payload.slot in ("morning", "night"):
+        routine = get_daily_skin_routine(target_date=payload.usage_date, db=db)
+        am_used = [x["name"] for x in routine["morning"] if x["used"]]
+        pm_used = [x["name"] for x in routine["night"] if x["used"]]
+
+        ctx = (
+            db.query(models.DailyContext)
+            .filter(models.DailyContext.context_date == payload.usage_date)
+            .first()
+        )
+        if not ctx:
+            ctx = models.DailyContext(context_date=payload.usage_date)
+            db.add(ctx)
+
+        ctx.skincare_morning = len(am_used) > 0
+        ctx.skincare_night = len(pm_used) > 0
+        ctx.skincare_notes = _sync_skincare_notes(ctx.skincare_notes, am_used, pm_used)
+        db.commit()
+
+    return {"ok": True, "used": used}
+
 
 @router.post(
     "/products",
@@ -189,7 +440,7 @@ def list_products(area: Optional[str] = None, db: Session = Depends(get_db)):
     query = db.query(models.Product)
     if area:
         query = query.filter(models.Product.area == area)
-    return query.order_by(models.Product.area.asc(), models.Product.name.asc()).all()
+    return query.order_by(models.Product.area.asc(), models.Product.step_order.asc(), models.Product.name.asc()).all()
 
 
 @router.patch("/products/{product_id}", response_model=schemas.ProductResponse)
@@ -198,6 +449,7 @@ def update_product(
     payload: schemas.ProductUpdate,
     db: Session = Depends(get_db),
 ):
+    _ensure_product_schema(db)
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Produto não encontrado.")
@@ -210,6 +462,7 @@ def update_product(
 
 @router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_product(product_id: int, db: Session = Depends(get_db)):
+    _ensure_product_schema(db)
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Produto não encontrado.")
@@ -505,7 +758,6 @@ def get_selfcare_insights(db: Session = Depends(get_db)):
         .all()
     )
 
-    # 1. Evolução da pele
     active_acne = sum(s.acne_count for s in skin_entries if s.status != "resolvida")
     recent_skin = [s for s in skin_entries if s.entry_date >= cutoff_30]
     acne_30d = sum(s.acne_count for s in recent_skin)
@@ -526,7 +778,6 @@ def get_selfcare_insights(db: Session = Depends(get_db)):
         else None
     )
 
-    # 2. Espinhas por fase do ciclo
     periods, avg_cycle, avg_period = _compute_cycle_metrics(cycle_logs)
     acne_by_phase: Dict[str, int] = {}
     if periods:
@@ -535,7 +786,6 @@ def get_selfcare_insights(db: Session = Depends(get_db)):
             if phase:
                 acne_by_phase[phase] = acne_by_phase.get(phase, 0) + s.acne_count
 
-    # 3. Quebra de hábito -> Espinhas em 1 a 3 dias
     acne_dates = {s.entry_date for s in skin_entries if s.acne_count > 0}
     correlations: List[schemas.HabitAcneCorrelation] = []
     for habit in habits:
@@ -564,7 +814,6 @@ def get_selfcare_insights(db: Session = Depends(get_db)):
         )
     correlations.sort(key=lambda c: (c.rate_percent, c.broken_days), reverse=True)
 
-    # 4. Cronograma Capilar (30 dias)
     recent_hair = [h for h in hair_logs if h.log_date >= cutoff_30]
     h_count = sum(1 for h in recent_hair if h.treatment_type == "Hidratação")
     n_count = sum(1 for h in recent_hair if h.treatment_type == "Nutrição")

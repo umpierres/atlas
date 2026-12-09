@@ -41,6 +41,11 @@ def _ensure_defaults(db: Session) -> None:
         with _SCHEMA_LOCK:
             if not _SCHEMA_CHECKED:
                 engine = db.get_bind()
+                is_postgres = engine.dialect.name == "postgresql"
+                bool_true = "true" if is_postgres else "1"
+                bool_false = "false" if is_postgres else "0"
+                bool_col_type = "BOOLEAN" if is_postgres else "INTEGER"
+
                 with engine.begin() as conn:
                     inspector = inspect(conn)
                     tables = set(inspector.get_table_names())
@@ -50,58 +55,34 @@ def _ensure_defaults(db: Session) -> None:
                         if "goal_id" not in tx_cols:
                             conn.execute(text("ALTER TABLE finance_transactions ADD COLUMN goal_id INTEGER"))
                         if "affects_balance" not in tx_cols:
-                            conn.execute(text("ALTER TABLE finance_transactions ADD COLUMN affects_balance INTEGER NOT NULL DEFAULT 1"))
-                        conn.execute(text("UPDATE finance_transactions SET affects_balance = 1 WHERE affects_balance IS NULL"))
+                            conn.execute(
+                                text(
+                                    f"ALTER TABLE finance_transactions ADD COLUMN affects_balance {bool_col_type} NOT NULL DEFAULT {bool_true}"
+                                )
+                            )
+                        conn.execute(
+                            text(
+                                f"UPDATE finance_transactions SET affects_balance = {bool_true} WHERE affects_balance IS NULL"
+                            )
+                        )
 
                     if "finance_accounts" in tables:
                         acc_cols = {c["name"] for c in inspector.get_columns("finance_accounts")}
                         if "is_default" not in acc_cols:
-                            conn.execute(text("ALTER TABLE finance_accounts ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0"))
+                            conn.execute(
+                                text(
+                                    f"ALTER TABLE finance_accounts ADD COLUMN is_default {bool_col_type} NOT NULL DEFAULT {bool_false}"
+                                )
+                            )
                         if "balance_reference_date" not in acc_cols:
                             conn.execute(text("ALTER TABLE finance_accounts ADD COLUMN balance_reference_date DATE"))
-                        conn.execute(text("UPDATE finance_accounts SET is_default = 0 WHERE is_default IS NULL"))
+                        conn.execute(
+                            text(
+                                f"UPDATE finance_accounts SET is_default = {bool_false} WHERE is_default IS NULL"
+                            )
+                        )
 
                 _SCHEMA_CHECKED = True
-
-    if db.query(models.FinanceCategory).count() == 0:
-        for name, ctype, color, budget in DEFAULT_CATEGORIES:
-            db.add(
-                models.FinanceCategory(
-                    name=name,
-                    category_type=ctype,
-                    color=color,
-                    monthly_budget=budget,
-                )
-            )
-        db.commit()
-
-    if db.query(models.FinanceAccount).count() == 0:
-        db.add(
-            models.FinanceAccount(
-                name="Conta Principal",
-                account_type="checking",
-                initial_balance=0.0,
-                is_default=True,
-            )
-        )
-        db.commit()
-    else:
-        has_default = (
-            db.query(models.FinanceAccount)
-            .filter(models.FinanceAccount.is_active.is_(True), models.FinanceAccount.is_default.is_(True))
-            .first()
-        )
-        if not has_default:
-            first_acc = (
-                db.query(models.FinanceAccount)
-                .filter(models.FinanceAccount.is_active.is_(True))
-                .order_by(models.FinanceAccount.id.asc())
-                .first()
-            )
-            if first_acc:
-                first_acc.is_default = True
-                db.commit()
-
 
 def _set_default_account(db: Session, account_id: int) -> None:
     db.query(models.FinanceAccount).filter(

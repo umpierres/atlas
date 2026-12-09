@@ -15,6 +15,7 @@ _PEOPLE_SCHEMA_CHECKED = False
 
 NEW_PEOPLE_COLUMNS = [
     ("foot_cm", "VARCHAR(20)"),
+    ("shoe_eu_us", "VARCHAR(30)"),
     ("ring_details", "VARCHAR(200)"),
     ("wrist_size", "VARCHAR(30)"),
     ("neck_size", "VARCHAR(30)"),
@@ -23,9 +24,32 @@ NEW_PEOPLE_COLUMNS = [
     ("jacket_size", "VARCHAR(20)"),
     ("underwear_size", "VARCHAR(40)"),
     ("height", "VARCHAR(20)"),
+    ("weight", "VARCHAR(20)"),
     ("bust_cm", "VARCHAR(20)"),
+    ("bust_upper_cm", "VARCHAR(20)"),
+    ("bust_under_cm", "VARCHAR(20)"),
+    ("thigh_left_cm", "VARCHAR(20)"),
+    ("thigh_right_cm", "VARCHAR(20)"),
+    ("thighs_together_cm", "VARCHAR(20)"),
+    ("calf_cm", "VARCHAR(20)"),
+    ("bicep_cm", "VARCHAR(20)"),
+    ("forearm_cm", "VARCHAR(20)"),
+    ("hips_max_cm", "VARCHAR(20)"),
+    ("torso_length_cm", "VARCHAR(20)"),
+    ("foot_left_cm", "VARCHAR(20)"),
+    ("foot_right_cm", "VARCHAR(20)"),
     ("waist_cm", "VARCHAR(20)"),
     ("hip_cm", "VARCHAR(20)"),
+    ("shoulder_cm", "VARCHAR(20)"),
+    ("arm_cm", "VARCHAR(20)"),
+    ("thigh_cm", "VARCHAR(20)"),
+    ("inseam_cm", "VARCHAR(20)"),
+    ("pix_key", "VARCHAR(140)"),
+    ("zodiac_sign", "VARCHAR(30)"),
+    ("blood_type", "VARCHAR(15)"),
+    ("clothing_style", "VARCHAR(200)"),
+    ("perfume_preference", "VARCHAR(160)"),
+    ("important_details", "TEXT"),
 ]
 
 
@@ -73,6 +97,7 @@ def _person_query(db: Session):
         joinedload(models.Person.schedules),
         joinedload(models.Person.gift_ideas),
         joinedload(models.Person.important_dates),
+        joinedload(models.Person.links),
     )
 
 
@@ -95,6 +120,7 @@ def _serialize_person(p: models.Person, today: date) -> schemas.PersonResponse:
         address=p.address,
         shoe_size=p.shoe_size,
         foot_cm=p.foot_cm,
+        shoe_eu_us=p.shoe_eu_us,
         ring_size=p.ring_size,
         ring_details=p.ring_details,
         wrist_size=p.wrist_size,
@@ -106,20 +132,44 @@ def _serialize_person(p: models.Person, today: date) -> schemas.PersonResponse:
         jacket_size=p.jacket_size,
         underwear_size=p.underwear_size,
         height=p.height,
+        weight=p.weight,
         bust_cm=p.bust_cm,
+        bust_upper_cm=p.bust_upper_cm,
+        bust_under_cm=p.bust_under_cm,
+        thigh_left_cm=p.thigh_left_cm,
+        thigh_right_cm=p.thigh_right_cm,
+        thighs_together_cm=p.thighs_together_cm,
+        calf_cm=p.calf_cm,
+        bicep_cm=p.bicep_cm,
+        forearm_cm=p.forearm_cm,
+        hips_max_cm=p.hips_max_cm,
+        torso_length_cm=p.torso_length_cm,
+        foot_left_cm=p.foot_left_cm,
+        foot_right_cm=p.foot_right_cm,
         waist_cm=p.waist_cm,
         hip_cm=p.hip_cm,
+        shoulder_cm=p.shoulder_cm,
+        arm_cm=p.arm_cm,
+        thigh_cm=p.thigh_cm,
+        inseam_cm=p.inseam_cm,
         other_sizes=p.other_sizes,
         favorite_color=p.favorite_color,
         favorite_food=p.favorite_food,
         likes=p.likes,
         dislikes=p.dislikes,
         allergies=p.allergies,
+        pix_key=p.pix_key,
+        zodiac_sign=p.zodiac_sign,
+        blood_type=p.blood_type,
+        clothing_style=p.clothing_style,
+        perfume_preference=p.perfume_preference,
+        important_details=p.important_details,
         notes=p.notes,
         preferences=p.preferences,
         schedules=p.schedules,
         gift_ideas=p.gift_ideas,
         important_dates=p.important_dates,
+        links=p.links,
     )
 
 
@@ -191,6 +241,7 @@ def get_people_summary(
             or (p.nickname and term in p.nickname.lower())
             or (p.likes and term in p.likes.lower())
             or (p.notes and term in p.notes.lower())
+            or (p.important_details and term in p.important_details.lower())
             or (p.instagram and term in p.instagram.lower())
             or any(
                 term in pref.title.lower()
@@ -198,6 +249,12 @@ def get_people_summary(
                 or term in pref.subcategory.lower()
                 or (pref.notes and term in pref.notes.lower())
                 for pref in p.preferences
+            )
+            or any(
+                term in lnk.title.lower()
+                or term in lnk.category.lower()
+                or (lnk.notes and term in lnk.notes.lower())
+                for lnk in p.links
             )
         ]
 
@@ -406,5 +463,35 @@ def delete_important_date(date_id: int, db: Session = Depends(get_db)):
     item = db.query(models.PersonImportantDate).filter(models.PersonImportantDate.id == date_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Data importante não encontrada.")
+    db.delete(item)
+    db.commit()
+
+
+# ==================== LINKS & COISAS SALVAS ====================
+
+@router.post(
+    "/{person_id}/links",
+    response_model=schemas.PersonLinkResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_person_link(
+    person_id: int,
+    payload: schemas.PersonLinkCreate,
+    db: Session = Depends(get_db),
+):
+    if not db.query(models.Person).filter(models.Person.id == person_id).first():
+        raise HTTPException(status_code=404, detail="Pessoa não encontrada.")
+    item = models.PersonLink(person_id=person_id, **payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete("/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_person_link(link_id: int, db: Session = Depends(get_db)):
+    item = db.query(models.PersonLink).filter(models.PersonLink.id == link_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Item salvo não encontrado.")
     db.delete(item)
     db.commit()

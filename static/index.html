@@ -33,14 +33,6 @@
           <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
           <span>Financeiro</span>
         </button>
-        <button class="nav-item" data-view="vehicles-view">
-          <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2h-2l2 5h-6l-2-3H5"/><path d="M9 17.5h6l2.5-6.5"/></svg>
-          <span>Veículos</span>
-        </button>
-        <button class="nav-item" data-view="studies-view">
-          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span>Estudos</span>
-        </button>
         <button class="nav-item" data-view="people-view">
           <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Pessoas</span>
@@ -49,7 +41,18 @@
           <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Anotações</span>
         </button>
-
+        <button class="nav-item" data-view="vehicles-view">
+          <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2h-2l2 5h-6l-2-3H5"/><path d="M9 17.5h6l2.5-6.5"/></svg>
+          <span>Veículos</span>
+        </button>
+        <button class="nav-item" data-view="studies-view">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Estudos</span>
+        </button>
+        <a href="/nexus" class="nav-item" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg>
+          <span>Nexus</span>
+        </a>
         <div class="nav-label">Saúde &amp; Autocuidado</div>
         <button class="nav-item" data-view="gym-view">
           <svg viewBox="0 0 24 24"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg>
@@ -85,7 +88,7 @@
     <main class="main-content">
       <div id="error-banner" class="error-banner hidden"></div>
 
-      <!-- ==================== 1. CALENDÁRIO UNIFICADO (SEM SCROLL NO DESKTOP) ==================== -->
+      <!-- ==================== 1. CALENDÁRIO UNIFICADO ==================== -->
       <section id="hub-view" class="view active">
         <header class="page-header">
           <div>
@@ -206,7 +209,7 @@
         </div>
       </section>
 
-      <!-- ==================== HÁBITOS (REFORMADO) ==================== -->
+      <!-- ==================== HÁBITOS ==================== -->
       <section id="habits-view" class="view">
         <header class="page-header">
           <div>
@@ -274,14 +277,19 @@
         </div>
       </section>
 
-      <!-- ==================== PELE & SKINCARE (REFORMADO) ==================== -->
+      <!-- ==================== PELE & SKINCARE ==================== -->
       <section id="skin-view" class="view">
         <header class="page-header">
           <div>
             <h1>Pele &amp; Skincare</h1>
-            <p class="subtitle">Espinhas com foto local, rotina diária e sua prateleira exclusiva de produtos de rosto.</p>
+            <p class="subtitle">Rotina diária passo a passo com check-in automático, histórico por dia, espinhas e prateleira de produtos.</p>
           </div>
           <div class="date-switcher">
+            <button class="btn-icon" id="skin-prev-day" type="button">&larr;</button>
+            <input type="date" id="skin-date-picker" />
+            <button class="btn-icon" id="skin-next-day" type="button">&rarr;</button>
+            <button class="btn-secondary" id="skin-today-btn" type="button">Hoje</button>
+            <button class="btn-secondary" id="skin-seed-routine-btn" type="button">Carregar Rotina Base</button>
             <button class="btn-secondary" id="skin-open-prod-modal" type="button">+ Produto de Rosto</button>
             <button class="btn-primary" id="skin-open-entry-modal" type="button">+ Registrar Espinha</button>
           </div>
@@ -311,12 +319,35 @@
         </div>
 
         <div class="subtabs">
-          <button class="subtab-btn active" data-skin-tab="skin-tab-overview">Rotina &amp; Espinhas</button>
+          <button class="subtab-btn active" data-skin-tab="skin-tab-overview">Rotina, Check-ins &amp; Espinhas</button>
           <button class="subtab-btn" data-skin-tab="skin-tab-products">Meus Produtos de Rosto</button>
         </div>
 
-        <!-- SUB-ABA 1: ROTINA & ESPINHAS -->
+        <!-- SUB-ABA 1: ROTINA, CHECK-INS & ESPINHAS -->
         <div id="skin-tab-overview" class="subtab-panel active">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Rotina Diária (Passo a Passo)</h2>
+              <span class="pill pill-neutral" id="skin-washes-badge">Lavagens hoje: 0/2</span>
+            </div>
+            <div class="grid-two">
+              <div>
+                <h3 style="margin-bottom:8px;">De Manhã (todos os dias)</h3>
+                <div id="skin-routine-am-list" class="stack"></div>
+              </div>
+              <div>
+                <h3 style="margin-bottom:8px;">À Noite (todos os dias)</h3>
+                <div id="skin-routine-pm-list" class="stack"></div>
+              </div>
+            </div>
+            <hr class="sep" />
+            <div class="insight-box">
+              <h3>Regras de Ouro</h3>
+              <p class="small muted">• <strong>Máximo 2 lavagens ao dia:</strong> não lave o rosto mais do que manhã e noite, senão a pele produz mais óleo para se defender.</p>
+              <p class="small muted" style="margin-top:4px;">• <strong>Atenção aos medicamentos:</strong> se algum remédio em uso for para acne (principalmente isotretinoína/Roacutan ou pomadas prescritas), confirme com o médico antes de usar o Zella e o sabonete com ácido salicílico.</p>
+            </div>
+          </div>
+
           <div class="panel">
             <div class="panel-header">
               <h2>Check-in da Pele</h2>
@@ -346,10 +377,18 @@
                 <label class="toggle-box"><input type="checkbox" id="skin-pm-check" /><span>Rotina Noite</span></label>
               </div>
               <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <input type="text" id="skin-routine-notes" placeholder="Ativos ou produtos usados hoje..." style="flex:1; min-width:220px;" />
-                <button type="submit" class="btn-secondary">Salvar Check-in da Pele</button>
+                <input type="text" id="skin-routine-notes" placeholder="Ativos ou produtos usados hoje (preenchido automaticamente)..." style="flex:1; min-width:220px;" />
+                <button type="submit" class="btn-secondary">Salvar Observação</button>
               </div>
             </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Histórico de Check-ins da Pele</h2>
+              <span class="muted small" id="skin-checkins-count">0 dia(s) registrado(s)</span>
+            </div>
+            <div id="skin-checkins-history" class="stack"></div>
           </div>
 
           <div class="panel">
@@ -511,7 +550,7 @@
         </div>
       </section>
 
-      <!-- ==================== CABELO (REFORMADO) ==================== -->
+      <!-- ==================== CABELO ==================== -->
       <section id="hair-view" class="view">
         <header class="page-header">
           <div>
@@ -623,7 +662,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 1: RESUMO & EXTRATO -->
         <div id="fin-tab-overview" class="subtab-panel active">
           <div class="grid-two">
             <div class="panel">
@@ -675,7 +713,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 2: RESERVAS & CAIXINHAS -->
         <div id="fin-tab-savings" class="subtab-panel">
           <div class="kpi-grid kpi-3">
             <div class="kpi-card">
@@ -711,7 +748,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 3: CONTAS, CARTÕES & CATEGORIAS -->
         <div id="fin-tab-manage" class="subtab-panel">
           <div class="grid-two">
             <div class="panel">
@@ -732,6 +768,7 @@
           </div>
         </div>
       </section>
+
       <!-- ==================== VEÍCULOS ==================== -->
       <section id="vehicles-view" class="view">
         <header class="page-header">
@@ -782,7 +819,6 @@
           </select>
         </div>
 
-        <!-- SUB-ABA 1: GARAGEM & ALERTAS -->
         <div id="veh-tab-garage" class="subtab-panel active">
           <div class="grid-two">
             <div class="panel">
@@ -799,7 +835,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 2: MANUTENÇÕES -->
         <div id="veh-tab-maint" class="subtab-panel">
           <div class="panel">
             <div class="panel-header">
@@ -810,7 +845,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 3: ABASTECIMENTOS -->
         <div id="veh-tab-fuel" class="subtab-panel">
           <div class="panel">
             <div class="panel-header">
@@ -821,7 +855,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 4: DOCUMENTOS & IPVA -->
         <div id="veh-tab-docs" class="subtab-panel">
           <div class="panel">
             <div class="panel-header">
@@ -832,6 +865,7 @@
           </div>
         </div>
       </section>
+
       <!-- ==================== 7. ESTUDOS ==================== -->
       <section id="studies-view" class="view">
         <header class="page-header">
@@ -880,6 +914,7 @@
           <div id="sessions-list" class="stack"></div>
         </div>
       </section>
+
       <!-- ==================== PESSOAS (PERSONAL CRM) ==================== -->
       <section id="people-view" class="view">
         <header class="page-header">
@@ -911,7 +946,6 @@
         </div>
 
         <div class="people-split">
-          <!-- Coluna Esquerda: Filtros + Lista -->
           <div class="panel">
             <div class="form-grid" style="margin-bottom:12px; gap:8px;">
               <input type="text" id="ppl-search" placeholder="Buscar nome, apelido, gosto..." />
@@ -934,12 +968,12 @@
             <div id="ppl-list" class="stack"></div>
           </div>
 
-          <!-- Coluna Direita: Ficha Detalhada -->
           <div class="panel" id="ppl-detail-panel">
             <p class="muted small">Selecione uma pessoa à esquerda ou clique em <strong>+ Nova Pessoa</strong> para começar.</p>
           </div>
         </div>
       </section>
+
       <!-- ==================== ACADEMIA ==================== -->
       <section id="gym-view" class="view">
         <header class="page-header">
@@ -1091,7 +1125,6 @@
 
 <!-- ==================== MODAIS DO FINANCEIRO ==================== -->
 
-  <!-- Modal: Novo / Editar Lançamento -->
   <div id="fin-tx-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1208,7 +1241,6 @@
     </div>
   </div>
 
-  <!-- Modal: Movimentar Caixinha (Guardar / Resgatar) -->
   <div id="fin-move-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:440px;">
       <div class="fin-modal-header">
@@ -1242,7 +1274,6 @@
     </div>
   </div>
 
-  <!-- Modal: Nova / Editar Caixinha / Meta -->
   <div id="fin-goal-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:440px;">
       <div class="fin-modal-header">
@@ -1264,10 +1295,16 @@
         </div>
         <div><label for="fin-goal-date">Data alvo (opcional — calcula quanto guardar/mês)</label><input type="date" id="fin-goal-date" /></div>
         <div><label for="fin-goal-notes">Observação (opcional)</label><input type="text" id="fin-goal-notes" placeholder="Ex: CDB liquidez diária..." /></div>
-        <div
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="fin-goal-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Caixinha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== MODAIS DE VEÍCULOS ==================== -->
 
-  <!-- Modal: Novo / Editar Veículo -->
   <div id="veh-vehicle-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1306,7 +1343,6 @@
     </div>
   </div>
 
-  <!-- Modal: Manutenção -->
   <div id="veh-maint-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1363,7 +1399,6 @@
     </div>
   </div>
 
-  <!-- Modal: Abastecimento -->
   <div id="veh-fuel-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1411,7 +1446,6 @@
     </div>
   </div>
 
-  <!-- Modal: Documento / IPVA / Seguro -->
   <div id="veh-doc-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1458,9 +1492,9 @@
       </form>
     </div>
   </div>
+
   <!-- ==================== MODAIS DE PESSOAS ==================== -->
 
- <!-- Modal: Nova / Editar Pessoa -->
   <div id="ppl-person-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:680px;">
       <div class="fin-modal-header">
@@ -1500,9 +1534,10 @@
           <div><label for="ppl-insta">Instagram</label><input type="text" id="ppl-insta" placeholder="@usuario" /></div>
           <div><label for="ppl-email">E-mail</label><input type="email" id="ppl-email" placeholder="email@exemplo.com" /></div>
         </div>
-        <div class="row-2">
+        <div class="row-3">
+          <div><label for="ppl-pix">Chave Pix</label><input type="text" id="ppl-pix" placeholder="CPF, e-mail, telefone..." /></div>
           <div><label for="ppl-address">Endereço</label><input type="text" id="ppl-address" placeholder="Rua, bairro, cidade..." /></div>
-          <div><label for="ppl-other-contact">Outro contato (Pix, Discord...)</label><input type="text" id="ppl-other-contact" placeholder="Chave Pix, Discord..." /></div>
+          <div><label for="ppl-other-contact">Outro contato</label><input type="text" id="ppl-other-contact" placeholder="Discord, Telegram..." /></div>
         </div>
 
         <hr class="sep" style="margin:4px 0;" />
@@ -1510,11 +1545,15 @@
         <div class="row-3">
           <div><label for="ppl-shoe">Pé (número)</label><input type="text" id="ppl-shoe" placeholder="Ex: 37 / 38" /></div>
           <div><label for="ppl-foot-cm">Pé (cm / palmilha)</label><input type="text" id="ppl-foot-cm" placeholder="Ex: 24,5 cm" /></div>
-          <div><label for="ppl-ring">Anel / Aliança</label><input type="text" id="ppl-ring" placeholder="Ex: 16 (anelar)" /></div>
+          <div><label for="ppl-shoe-eu-us">EU / US / Forma do pé</label><input type="text" id="ppl-shoe-eu-us" placeholder="Ex: EU 38 · Pé largo" /></div>
         </div>
-        <div>
-          <label for="ppl-ring-details">Outros dedos (opcional)</label>
-          <input type="text" id="ppl-ring-details" placeholder="Ex: Indicador 18 · Médio 19 · Mindinho 13" />
+        <div class="row-2">
+          <div><label for="ppl-foot-left">Pé esquerdo (cm)</label><input type="text" id="ppl-foot-left" placeholder="Ex: 24,3 cm" /></div>
+          <div><label for="ppl-foot-right">Pé direito (cm)</label><input type="text" id="ppl-foot-right" placeholder="Ex: 24,5 cm" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="ppl-ring">Anel / Aliança</label><input type="text" id="ppl-ring" placeholder="Ex: 16 (anelar)" /></div>
+          <div><label for="ppl-ring-details">Outros dedos (opcional)</label><input type="text" id="ppl-ring-details" placeholder="Ex: Indicador 18 · Médio 19 · Mindinho 13" /></div>
         </div>
         <div class="row-3">
           <div><label for="ppl-wrist">Pulso / Pulseira</label><input type="text" id="ppl-wrist" placeholder="Ex: 15 cm" /></div>
@@ -1538,23 +1577,65 @@
         <h3>Medidas — Corporais &amp; Extras</h3>
         <div class="row-3">
           <div><label for="ppl-height">Altura</label><input type="text" id="ppl-height" placeholder="Ex: 1,65 m" /></div>
+          <div><label for="ppl-weight">Peso</label><input type="text" id="ppl-weight" placeholder="Ex: 58 kg" /></div>
           <div><label for="ppl-bust">Busto / Tórax</label><input type="text" id="ppl-bust" placeholder="Ex: 88 cm" /></div>
-          <div><label for="ppl-waist">Cintura</label><input type="text" id="ppl-waist" placeholder="Ex: 68 cm" /></div>
         </div>
-        <div class="row-2">
+        <div class="row-3">
+          <div><label for="ppl-bust-upper">Busto superior</label><input type="text" id="ppl-bust-upper" placeholder="Ex: 86 cm" /></div>
+          <div><label for="ppl-bust-under">Busto inferior</label><input type="text" id="ppl-bust-under" placeholder="Ex: 74 cm" /></div>
+          <div><label for="ppl-hips-max">Quadril (maior largura)</label><input type="text" id="ppl-hips-max" placeholder="Ex: 98 cm" /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="ppl-thigh-left">Coxa esquerda</label><input type="text" id="ppl-thigh-left" placeholder="Ex: 55 cm" /></div>
+          <div><label for="ppl-thigh-right">Coxa direita</label><input type="text" id="ppl-thigh-right" placeholder="Ex: 55 cm" /></div>
+          <div><label for="ppl-thighs-together">Coxas juntas</label><input type="text" id="ppl-thighs-together" placeholder="Ex: 92 cm" /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="ppl-bicep">Braço / Bíceps</label><input type="text" id="ppl-bicep" placeholder="Ex: 27 cm" /></div>
+          <div><label for="ppl-forearm">Antebraço</label><input type="text" id="ppl-forearm" placeholder="Ex: 23 cm" /></div>
+          <div><label for="ppl-calf">Panturrilha</label><input type="text" id="ppl-calf" placeholder="Ex: 35 cm" /></div>
+        </div>
+        <div>
+          <label for="ppl-torso-length">Comprimento do tronco</label>
+          <input type="text" id="ppl-torso-length" placeholder="Ex: 42 cm" />
+        </div>
+        <div class="row-3">
+          <div><label for="ppl-waist">Cintura</label><input type="text" id="ppl-waist" placeholder="Ex: 68 cm" /></div>
           <div><label for="ppl-hip">Quadril</label><input type="text" id="ppl-hip" placeholder="Ex: 96 cm" /></div>
-          <div><label for="ppl-other-sizes">Outras medidas</label><input type="text" id="ppl-other-sizes" placeholder="Ex: Óculos, luva, observação de caimento..." /></div>
+          <div><label for="ppl-shoulder">Ombro</label><input type="text" id="ppl-shoulder" placeholder="Ex: 40 cm" /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="ppl-arm">Braço / Manga</label><input type="text" id="ppl-arm" placeholder="Ex: 28 cm" /></div>
+          <div><label for="ppl-thigh">Coxa</label><input type="text" id="ppl-thigh" placeholder="Ex: 54 cm" /></div>
+          <div><label for="ppl-inseam">Perna / Cavalo</label><input type="text" id="ppl-inseam" placeholder="Ex: 76 cm" /></div>
+        </div>
+        <div>
+          <label for="ppl-other-sizes">Outras medidas</label>
+          <input type="text" id="ppl-other-sizes" placeholder="Ex: Óculos, luva, observação de caimento..." />
         </div>
 
         <hr class="sep" style="margin:4px 0;" />
-        <h3>Resumo Rápido &amp; Restrições</h3>
-        <div class="row-2">
+        <h3>Informações Específicas &amp; Restrições</h3>
+        <div class="row-3">
           <div><label for="ppl-color">Cor favorita</label><input type="text" id="ppl-color" placeholder="Ex: Preto, verde musgo..." /></div>
-          <div><label for="ppl-allergies">Alergias / Restrições</label><input type="text" id="ppl-allergies" placeholder="Ex: Lactose, camarão, bijuteria..." /></div>
+          <div><label for="ppl-zodiac">Signo</label><input type="text" id="ppl-zodiac" placeholder="Ex: Escorpião" /></div>
+          <div><label for="ppl-blood">Tipo sanguíneo</label><input type="text" id="ppl-blood" placeholder="Ex: O+" /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="ppl-style">Estilo / Estética</label><input type="text" id="ppl-style" placeholder="Ex: Streetwear, gótico, minimalista..." /></div>
+          <div><label for="ppl-perfume">Perfumes / Cheiros favoritos</label><input type="text" id="ppl-perfume" placeholder="Ex: Amadeirado, baunilha..." /></div>
+        </div>
+        <div>
+          <label for="ppl-allergies">Alergias / Restrições</label>
+          <input type="text" id="ppl-allergies" placeholder="Ex: Lactose, camarão, bijuteria..." />
+        </div>
+        <div>
+          <label for="ppl-important-details">Detalhes específicos / Manias / Curiosidades</label>
+          <textarea id="ppl-important-details" rows="2" placeholder="Informações marcantes que você não quer esquecer..."></textarea>
         </div>
         <div>
           <label for="ppl-notes">Observações gerais</label>
-          <textarea id="ppl-notes" rows="2" placeholder="Qualquer detalhe extra (gostos específicos de comidas, música, livros etc. você adiciona direto na ficha)..."></textarea>
+          <textarea id="ppl-notes" rows="2" placeholder="Qualquer detalhe extra..."></textarea>
         </div>
 
         <div class="modal-footer">
@@ -1565,7 +1646,6 @@
     </div>
   </div>
 
-  <!-- Modal: Adicionar / Editar Gosto ou Comida (com Subcategoria) -->
   <div id="ppl-pref-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:520px;">
       <div class="fin-modal-header">
@@ -1629,7 +1709,44 @@
     </div>
   </div>
 
-  <!-- Modal: Horário da Pessoa -->
+  <div id="ppl-link-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:460px;">
+      <div class="fin-modal-header">
+        <h2>Salvar Link / Referência</h2>
+        <button type="button" class="modal-close-x" data-close-modal="ppl-link-modal">&times;</button>
+      </div>
+      <form id="ppl-link-form" class="form-grid">
+        <div>
+          <label for="pl-category">Categoria</label>
+          <select id="pl-category">
+            <option value="Link">Link / Site</option>
+            <option value="Wishlist">Wishlist / Loja</option>
+            <option value="Playlist">Playlist / Mídia</option>
+            <option value="Referência">Referência / Inspiração</option>
+            <option value="Documento">Documento / Info</option>
+            <option value="Outro">Outro</option>
+          </select>
+        </div>
+        <div>
+          <label for="pl-title">Título</label>
+          <input type="text" id="pl-title" placeholder="Ex: Wishlist Amazon, Pasta Pinterest, Playlist..." required />
+        </div>
+        <div>
+          <label for="pl-url">URL (opcional)</label>
+          <input type="url" id="pl-url" placeholder="https://..." />
+        </div>
+        <div>
+          <label for="pl-notes">Observação (opcional)</label>
+          <textarea id="pl-notes" rows="2" placeholder="Algum detalhe sobre esse link ou item..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="ppl-link-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="ppl-schedule-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:440px;">
       <div class="fin-modal-header">
@@ -1660,7 +1777,6 @@
     </div>
   </div>
 
-  <!-- Modal: Ideia de Presente -->
   <div id="ppl-gift-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:440px;">
       <div class="fin-modal-header">
@@ -1683,7 +1799,6 @@
     </div>
   </div>
 
-  <!-- Modal: Data Importante -->
   <div id="ppl-date-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:420px;">
       <div class="fin-modal-header">
@@ -1706,9 +1821,9 @@
       </form>
     </div>
   </div>
+
   <!-- ==================== MODAIS: HÁBITOS, PELE, CABELO & PRODUTOS ==================== -->
 
-  <!-- Modal: Novo Hábito -->
   <div id="hab-new-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:480px;">
       <div class="fin-modal-header">
@@ -1740,7 +1855,6 @@
     </div>
   </div>
 
-  <!-- Modal: Check-in de Hábitos -->
   <div id="hab-checkin-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:500px;">
       <div class="fin-modal-header">
@@ -1773,7 +1887,6 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Espinha -->
   <div id="skin-entry-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1824,7 +1937,7 @@
           <div id="skin-habit-selector" class="chip-selector"></div>
         </div>
         <div><label for="skin-photo">Foto opcional (salva em uploads/skin/)</label><input type="file" id="skin-photo" accept="image/png,image/jpeg,image/webp" /></div>
-        <div><label for="skin-notes">Observações / Ativos aplicados</label><textarea id="skin-notes" rows="2" placeholder="Ex: Comi doce ontem, passei ácido salicílico..."></textarea></div>
+        <div><label for="skin-notes">Observações / Ativos aplicados</label><textarea id="skin-notes" rows="2" placeholder="Ex: Comi doce ontem, passei Zella Gel..."></textarea></div>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-close-modal="skin-entry-modal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar Registro</button>
@@ -1833,7 +1946,6 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Cuidado Capilar -->
   <div id="hair-log-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box">
       <div class="fin-modal-header">
@@ -1884,9 +1996,9 @@
     </div>
   </div>
 
-  <!-- Modal: Produto (Rosto OU Cabelo — separado por contexto) -->
+  <!-- Modal: Produto (Rosto OU Cabelo — com Ordem, Frequência e Como Usar) -->
   <div id="sc-product-modal" class="fin-modal-overlay hidden">
-    <div class="fin-modal-box" style="max-width:480px;">
+    <div class="fin-modal-box" style="max-width:520px;">
       <div class="fin-modal-header">
         <h2 id="sc-prod-modal-title">Novo Produto</h2>
         <button type="button" class="modal-close-x" data-close-modal="sc-product-modal">&times;</button>
@@ -1895,12 +2007,12 @@
         <input type="hidden" id="prod-edit-id" value="" />
         <input type="hidden" id="prod-area" value="skin" />
         <div class="row-2">
-          <div><label for="prod-name">Nome do produto</label><input type="text" id="prod-name" placeholder="Ex: Effaclar Gel, Máscara X" required /></div>
-          <div><label for="prod-brand">Marca (opcional)</label><input type="text" id="prod-brand" placeholder="Ex: Principia, Lola" /></div>
+          <div><label for="prod-name">Nome do produto</label><input type="text" id="prod-name" placeholder="Ex: Zella Gel, CeraVe Oil Control" required /></div>
+          <div><label for="prod-brand">Marca (opcional)</label><input type="text" id="prod-brand" placeholder="Ex: Neutrogena, CeraVe" /></div>
         </div>
         <div>
           <label for="prod-subcat">Categoria / Tipo</label>
-          <input type="text" id="prod-subcat" list="prod-subcat-list" placeholder="Ex: Gel de limpeza, Sérum, Máscara H..." required />
+          <input type="text" id="prod-subcat" list="prod-subcat-list" placeholder="Ex: Gel de limpeza, Hidratante, Máscara H..." required />
           <datalist id="prod-subcat-list"></datalist>
           <div id="prod-subcat-chips" class="quick-chips"></div>
         </div>
@@ -1908,6 +2020,21 @@
           <div>
             <label for="prod-slot" id="prod-slot-label">Turno de uso</label>
             <select id="prod-slot"></select>
+          </div>
+          <div>
+            <label for="prod-order">Ordem / Passo na rotina</label>
+            <input type="number" min="1" max="20" id="prod-order" value="1" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="prod-freq">Frequência</label>
+            <select id="prod-freq">
+              <option value="daily">Todos os dias</option>
+              <option value="alternate_days">Dia sim, dia não</option>
+              <option value="adaptation_14d">Adaptação 14d (dia sim/não → diário)</option>
+              <option value="weekly">Pontual / Semanal</option>
+            </select>
           </div>
           <div>
             <label for="prod-status">Status</label>
@@ -1918,9 +2045,13 @@
             </select>
           </div>
         </div>
+        <div>
+          <label for="prod-usage">Como usar exatamente (quantidade, tempo de espera, cuidados)</label>
+          <textarea id="prod-usage" rows="3" placeholder="Ex: Tamanho de uma moeda, massagear 30s e secar sem esfregar..."></textarea>
+        </div>
         <div class="row-2">
           <div><label for="prod-started">Começou a usar em</label><input type="date" id="prod-started" /></div>
-          <div><label for="prod-notes">Observação</label><input type="text" id="prod-notes" placeholder="Textura, reação, cheiro..." /></div>
+          <div><label for="prod-notes">Observação</label><input type="text" id="prod-notes" placeholder="Regras extras, textura..." /></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-close-modal="sc-product-modal">Cancelar</button>
@@ -1932,7 +2063,6 @@
 
   <!-- ==================== MODAIS: ACADEMIA ==================== -->
 
-  <!-- Modal: Ficha de Treino -->
   <div id="gym-plan-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:460px;">
       <div class="fin-modal-header">
@@ -1955,7 +2085,6 @@
     </div>
   </div>
 
-  <!-- Modal: Exercício na Ficha -->
   <div id="gym-exercise-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:480px;">
       <div class="fin-modal-header">
@@ -1986,7 +2115,6 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Treino Realizado -->
   <div id="gym-log-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:620px;">
       <div class="fin-modal-header">
@@ -2034,7 +2162,6 @@
     </div>
   </div>
 
-  <!-- Modal: Peso & Medidas Corporais -->
   <div id="gym-metric-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:460px;">
       <div class="fin-modal-header">

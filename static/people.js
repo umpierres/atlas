@@ -215,7 +215,6 @@
       return true;
     });
 
-    // Agrupar: Categoria -> Subcategoria -> itens ordenados por sentimento
     const grouped = {};
     filtered.forEach((item) => {
       if (!grouped[item.category]) grouped[item.category] = {};
@@ -335,6 +334,9 @@
     if (p.email) {
       contactItems.push(`<a class="contact-pill" href="mailto:${encodeURIComponent(p.email)}">E-mail · ${esc(p.email)}</a>`);
     }
+    if (p.pix_key) {
+      contactItems.push(`<span class="contact-pill">Pix · ${esc(p.pix_key)}</span>`);
+    }
     if (p.other_contact) {
       contactItems.push(`<span class="contact-pill">${esc(p.other_contact)}</span>`);
     }
@@ -344,6 +346,9 @@
       renderMeasurementGroup("Calçados & Acessórios", [
         ["Pé (Nº)", p.shoe_size],
         ["Pé (cm)", p.foot_cm],
+        ["Pé Esq.", p.foot_left_cm],
+        ["Pé Dir.", p.foot_right_cm],
+        ["EU / US / Forma", p.shoe_eu_us],
         ["Anel / Aliança", p.ring_size],
         ["Pulso", p.wrist_size],
         ["Colar / Pescoço", p.neck_size],
@@ -358,9 +363,24 @@
       ]),
       renderMeasurementGroup("Corporais", [
         ["Altura", p.height],
-        ["Busto / Tórax", p.bust_cm],
+        ["Peso", p.weight],
+        ["Busto Total", p.bust_cm],
+        ["Busto Superior", p.bust_upper_cm],
+        ["Busto Inferior", p.bust_under_cm],
         ["Cintura", p.waist_cm],
         ["Quadril", p.hip_cm],
+        ["Quadril (Máx.)", p.hips_max_cm],
+        ["Coxa (Geral)", p.thigh_cm],
+        ["Coxa Esq.", p.thigh_left_cm],
+        ["Coxa Dir.", p.thigh_right_cm],
+        ["Coxas Juntas", p.thighs_together_cm],
+        ["Panturrilha", p.calf_cm],
+        ["Ombro", p.shoulder_cm],
+        ["Braço / Bíceps", p.bicep_cm],
+        ["Antebraço", p.forearm_cm],
+        ["Braço / Manga", p.arm_cm],
+        ["Tronco", p.torso_length_cm],
+        ["Perna / Cavalo", p.inseam_cm],
       ]),
     ].filter(Boolean);
 
@@ -372,6 +392,27 @@
     const measuresHtml = measureBlocks.length || extraMeasures
       ? `<div class="measure-groups">${measureBlocks.join("")}${extraMeasures ? `<div class="muted small" style="display:flex; flex-direction:column; gap:3px;">${extraMeasures}</div>` : ""}</div>`
       : `<p class="muted small">Nenhuma medida cadastrada ainda. Clique em <strong>Editar Ficha</strong> para preencher pé, dedos, roupas e medidas corporais.</p>`;
+
+    // Links & Coisas Salvas
+    const linksHtml = p.links?.length
+      ? p.links
+          .map(
+            (l) => `
+            <div class="item-card">
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span class="pill pill-violet">${esc(l.category)}</span>
+                  <strong>${esc(l.title)}</strong>
+                  ${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener" class="btn-ghost">Abrir link ↗</a>` : ""}
+                </div>
+                ${l.notes ? `<div class="muted small" style="margin-top:2px;">${esc(l.notes)}</div>` : ""}
+              </div>
+              <button class="btn-delete" data-del-link="${l.id}">Excluir</button>
+            </div>
+          `
+          )
+          .join("")
+      : `<p class="muted small">Nenhum link ou referência salva (wishlists, playlists, redes, inspirações...).</p>`;
 
     // Horários
     const schedulesHtml = p.schedules?.length
@@ -443,16 +484,20 @@
           .join("")
       : `<p class="muted small">Nenhuma data extra cadastrada além do aniversário.</p>`;
 
-    const quickFactsHtml =
-      p.favorite_color || p.allergies || p.notes
-        ? `
-          <div class="dossier-box" style="margin-bottom:14px; display:flex; flex-direction:column; gap:4px;">
-            ${p.favorite_color ? `<div class="small"><strong>Cor favorita:</strong> <span class="muted">${esc(p.favorite_color)}</span></div>` : ""}
-            ${p.allergies ? `<div class="small"><strong>Alergias / Restrições:</strong> <span class="val-neg">${esc(p.allergies)}</span></div>` : ""}
-            ${p.notes ? `<div class="small"><strong>Obs:</strong> <span class="muted">${esc(p.notes)}</span></div>` : ""}
-          </div>
-        `
-        : "";
+    const quickFacts = [
+      p.favorite_color ? `<div class="small"><strong>Cor favorita:</strong> <span class="muted">${esc(p.favorite_color)}</span></div>` : "",
+      p.zodiac_sign ? `<div class="small"><strong>Signo:</strong> <span class="muted">${esc(p.zodiac_sign)}</span></div>` : "",
+      p.blood_type ? `<div class="small"><strong>Tipo sanguíneo:</strong> <span class="muted">${esc(p.blood_type)}</span></div>` : "",
+      p.clothing_style ? `<div class="small"><strong>Estilo / Estética:</strong> <span class="muted">${esc(p.clothing_style)}</span></div>` : "",
+      p.perfume_preference ? `<div class="small"><strong>Perfumes / Cheiros:</strong> <span class="muted">${esc(p.perfume_preference)}</span></div>` : "",
+      p.allergies ? `<div class="small"><strong>Alergias / Restrições:</strong> <span class="val-neg">${esc(p.allergies)}</span></div>` : "",
+      p.important_details ? `<div class="small"><strong>Detalhes específicos:</strong> <span class="muted">${esc(p.important_details)}</span></div>` : "",
+      p.notes ? `<div class="small"><strong>Obs:</strong> <span class="muted">${esc(p.notes)}</span></div>` : "",
+    ].filter(Boolean);
+
+    const quickFactsHtml = quickFacts.length
+      ? `<div class="dossier-box" style="margin-bottom:14px; display:flex; flex-direction:column; gap:4px;">${quickFacts.join("")}</div>`
+      : "";
 
     panel.innerHTML = `
       <div class="panel-header" style="margin-bottom:14px;">
@@ -489,6 +534,17 @@
 
       <!-- Comidas & Gostos Estruturados -->
       ${renderPreferencesSection(p)}
+
+      <hr class="sep" />
+
+      <!-- Links & Coisas Salvas -->
+      <div class="dossier-section">
+        <div class="panel-header" style="margin-bottom:4px;">
+          <h3>Links &amp; Coisas Salvas</h3>
+          <button class="btn-chip" id="ppl-open-link-btn" type="button">+ Link / Item</button>
+        </div>
+        <div class="stack">${linksHtml}</div>
+      </div>
 
       <hr class="sep" />
 
@@ -606,44 +662,73 @@
     setTimeout(() => document.getElementById("ppl-name").focus(), 40);
   }
 
+  function setVal(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.value = v || "";
+  }
+
   function openEditPersonModal(p) {
-    document.getElementById("ppl-edit-id").value = String(p.id);
+    setVal("ppl-edit-id", String(p.id));
     document.getElementById("ppl-modal-title").textContent = `Editar · ${p.name}`;
-    document.getElementById("ppl-name").value = p.name || "";
-    document.getElementById("ppl-nickname").value = p.nickname || "";
-    document.getElementById("ppl-rel").value = p.relationship_type || "Amigo(a)";
-    document.getElementById("ppl-birthday").value = p.birthday || "";
+    setVal("ppl-name", p.name);
+    setVal("ppl-nickname", p.nickname);
+    setVal("ppl-rel", p.relationship_type || "Amigo(a)");
+    setVal("ppl-birthday", p.birthday);
     document.getElementById("ppl-fav").checked = Boolean(p.is_favorite);
 
-    document.getElementById("ppl-phone").value = p.phone || "";
-    document.getElementById("ppl-insta").value = p.instagram || "";
-    document.getElementById("ppl-email").value = p.email || "";
-    document.getElementById("ppl-address").value = p.address || "";
-    document.getElementById("ppl-other-contact").value = p.other_contact || "";
+    setVal("ppl-phone", p.phone);
+    setVal("ppl-insta", p.instagram);
+    setVal("ppl-email", p.email);
+    setVal("ppl-address", p.address);
+    setVal("ppl-other-contact", p.other_contact);
 
-    document.getElementById("ppl-shoe").value = p.shoe_size || "";
-    document.getElementById("ppl-foot-cm").value = p.foot_cm || "";
-    document.getElementById("ppl-ring").value = p.ring_size || "";
-    document.getElementById("ppl-ring-details").value = p.ring_details || "";
-    document.getElementById("ppl-wrist").value = p.wrist_size || "";
-    document.getElementById("ppl-neck").value = p.neck_size || "";
-    document.getElementById("ppl-head").value = p.head_size || "";
+    setVal("ppl-shoe", p.shoe_size);
+    setVal("ppl-foot-cm", p.foot_cm);
+    setVal("ppl-shoe-eu-us", p.shoe_eu_us);
+    setVal("ppl-ring", p.ring_size);
+    setVal("ppl-ring-details", p.ring_details);
+    setVal("ppl-wrist", p.wrist_size);
+    setVal("ppl-neck", p.neck_size);
+    setVal("ppl-head", p.head_size);
+    setVal("ppl-foot-left", p.foot_left_cm);
+    setVal("ppl-foot-right", p.foot_right_cm);
+    setVal("ppl-bust-upper", p.bust_upper_cm);
+    setVal("ppl-bust-under", p.bust_under_cm);
+    setVal("ppl-hips-max", p.hips_max_cm);
+    setVal("ppl-thigh-left", p.thigh_left_cm);
+    setVal("ppl-thigh-right", p.thigh_right_cm);
+    setVal("ppl-thighs-together", p.thighs_together_cm);
+    setVal("ppl-bicep", p.bicep_cm);
+    setVal("ppl-forearm", p.forearm_cm);
+    setVal("ppl-calf", p.calf_cm);
+    setVal("ppl-torso-length", p.torso_length_cm);
 
-    document.getElementById("ppl-shirt").value = p.shirt_size || "";
-    document.getElementById("ppl-pants").value = p.pants_size || "";
-    document.getElementById("ppl-dress").value = p.dress_size || "";
-    document.getElementById("ppl-jacket").value = p.jacket_size || "";
-    document.getElementById("ppl-underwear").value = p.underwear_size || "";
+    setVal("ppl-shirt", p.shirt_size);
+    setVal("ppl-pants", p.pants_size);
+    setVal("ppl-dress", p.dress_size);
+    setVal("ppl-jacket", p.jacket_size);
+    setVal("ppl-underwear", p.underwear_size);
 
-    document.getElementById("ppl-height").value = p.height || "";
-    document.getElementById("ppl-bust").value = p.bust_cm || "";
-    document.getElementById("ppl-waist").value = p.waist_cm || "";
-    document.getElementById("ppl-hip").value = p.hip_cm || "";
-    document.getElementById("ppl-other-sizes").value = p.other_sizes || "";
+    setVal("ppl-height", p.height);
+    setVal("ppl-weight", p.weight);
+    setVal("ppl-bust", p.bust_cm);
+    setVal("ppl-waist", p.waist_cm);
+    setVal("ppl-hip", p.hip_cm);
+    setVal("ppl-shoulder", p.shoulder_cm);
+    setVal("ppl-arm", p.arm_cm);
+    setVal("ppl-thigh", p.thigh_cm);
+    setVal("ppl-inseam", p.inseam_cm);
+    setVal("ppl-other-sizes", p.other_sizes);
 
-    document.getElementById("ppl-color").value = p.favorite_color || "";
-    document.getElementById("ppl-allergies").value = p.allergies || "";
-    document.getElementById("ppl-notes").value = p.notes || "";
+    setVal("ppl-color", p.favorite_color);
+    setVal("ppl-pix", p.pix_key);
+    setVal("ppl-zodiac", p.zodiac_sign);
+    setVal("ppl-blood", p.blood_type);
+    setVal("ppl-style", p.clothing_style);
+    setVal("ppl-perfume", p.perfume_preference);
+    setVal("ppl-allergies", p.allergies);
+    setVal("ppl-important-details", p.important_details);
+    setVal("ppl-notes", p.notes);
 
     openModal("ppl-person-modal");
   }
@@ -660,7 +745,6 @@
   document.getElementById("ppl-filter-rel").addEventListener("change", loadPeople);
   document.getElementById("ppl-filter-fav").addEventListener("change", loadPeople);
 
-  // Modal de Gostos: categoria -> subcategorias & sentimento
   document.getElementById("pp-category").addEventListener("change", (e) => {
     populateSubcatPresets(e.target.value, false);
   });
@@ -709,7 +793,7 @@
   document.getElementById("ppl-person-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const editId = document.getElementById("ppl-edit-id").value;
-    const val = (id) => document.getElementById(id).value.trim() || null;
+    const val = (id) => document.getElementById(id)?.value.trim() || null;
 
     const payload = {
       name: document.getElementById("ppl-name").value.trim(),
@@ -724,6 +808,7 @@
       other_contact: val("ppl-other-contact"),
       shoe_size: val("ppl-shoe"),
       foot_cm: val("ppl-foot-cm"),
+      shoe_eu_us: val("ppl-shoe-eu-us"),
       ring_size: val("ppl-ring"),
       ring_details: val("ppl-ring-details"),
       wrist_size: val("ppl-wrist"),
@@ -735,12 +820,35 @@
       jacket_size: val("ppl-jacket"),
       underwear_size: val("ppl-underwear"),
       height: val("ppl-height"),
+      weight: val("ppl-weight"),
       bust_cm: val("ppl-bust"),
       waist_cm: val("ppl-waist"),
       hip_cm: val("ppl-hip"),
+      foot_left_cm: val("ppl-foot-left"),
+      foot_right_cm: val("ppl-foot-right"),
+      bust_upper_cm: val("ppl-bust-upper"),
+      bust_under_cm: val("ppl-bust-under"),
+      hips_max_cm: val("ppl-hips-max"),
+      thigh_left_cm: val("ppl-thigh-left"),
+      thigh_right_cm: val("ppl-thigh-right"),
+      thighs_together_cm: val("ppl-thighs-together"),
+      bicep_cm: val("ppl-bicep"),
+      forearm_cm: val("ppl-forearm"),
+      calf_cm: val("ppl-calf"),
+      torso_length_cm: val("ppl-torso-length"),
+      shoulder_cm: val("ppl-shoulder"),
+      arm_cm: val("ppl-arm"),
+      thigh_cm: val("ppl-thigh"),
+      inseam_cm: val("ppl-inseam"),
       other_sizes: val("ppl-other-sizes"),
       favorite_color: val("ppl-color"),
+      pix_key: val("ppl-pix"),
+      zodiac_sign: val("ppl-zodiac"),
+      blood_type: val("ppl-blood"),
+      clothing_style: val("ppl-style"),
+      perfume_preference: val("ppl-perfume"),
       allergies: val("ppl-allergies"),
+      important_details: val("ppl-important-details"),
       notes: val("ppl-notes"),
     };
 
@@ -756,6 +864,29 @@
       closeModal("ppl-person-modal");
       await loadPeople();
       notifyGlobal();
+    } catch (err) {
+      toast(err.message, "danger");
+    }
+  });
+
+  // Salvar link / item salvo
+  document.getElementById("ppl-link-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!pplState.selectedId) return;
+    try {
+      await req(`/api/people/${pplState.selectedId}/links`, {
+        method: "POST",
+        body: {
+          category: document.getElementById("pl-category").value,
+          title: document.getElementById("pl-title").value.trim(),
+          url: document.getElementById("pl-url").value.trim() || null,
+          notes: document.getElementById("pl-notes").value.trim() || null,
+        },
+      });
+      closeModal("ppl-link-modal");
+      e.target.reset();
+      await loadPeople();
+      toast("Link/item salvo na ficha!", "success");
     } catch (err) {
       toast(err.message, "danger");
     }
@@ -845,7 +976,6 @@
 
   // Cliques delegados dentro de #people-view
   document.getElementById("people-view").addEventListener("click", async (e) => {
-    // Filtro por categoria de gosto
     const catChip = e.target.closest("[data-pref-cat-filter]");
     if (catChip) {
       pplState.prefCatFilter = catChip.dataset.prefCatFilter;
@@ -853,7 +983,6 @@
       return;
     }
 
-    // Abrir modal de gosto (geral ou já na categoria)
     if (e.target.id === "ppl-open-pref-btn") {
       openNewPrefModal(pplState.prefCatFilter || "Comidas");
       return;
@@ -864,7 +993,6 @@
       return;
     }
 
-    // Editar gosto
     const editPrefBtn = e.target.closest("[data-edit-pref]");
     if (editPrefBtn) {
       const p = getSelectedPerson();
@@ -873,7 +1001,6 @@
       return;
     }
 
-    // Excluir gosto (com desfazer)
     const delPrefBtn = e.target.closest("[data-del-pref]");
     if (delPrefBtn) {
       const id = delPrefBtn.dataset.delPref;
@@ -889,7 +1016,6 @@
       return;
     }
 
-    // Favoritar
     const favBtn = e.target.closest("[data-toggle-fav]");
     if (favBtn) {
       e.stopPropagation();
@@ -904,7 +1030,6 @@
       return;
     }
 
-    // Selecionar pessoa
     const row = e.target.closest("[data-select-person]");
     if (row) {
       pplState.selectedId = Number(row.dataset.selectPerson);
@@ -914,7 +1039,11 @@
       return;
     }
 
-    // Modais de horário, presente e data
+    if (e.target.id === "ppl-open-link-btn") {
+      document.getElementById("ppl-link-form")?.reset();
+      openModal("ppl-link-modal");
+      return;
+    }
     if (e.target.id === "ppl-open-schedule-btn") {
       document.getElementById("ppl-schedule-form").reset();
       openModal("ppl-schedule-modal");
@@ -932,7 +1061,6 @@
       return;
     }
 
-    // Editar pessoa
     const editBtn = e.target.closest("[data-edit-person]");
     if (editBtn) {
       const p = pplState.summary?.people?.find((x) => String(x.id) === editBtn.dataset.editPerson);
@@ -940,13 +1068,12 @@
       return;
     }
 
-    // Excluir pessoa
     const delPerson = e.target.closest("[data-del-person]");
     if (delPerson) {
       const id = delPerson.dataset.delPerson;
       const ok = await window.atlasUI.confirm({
         title: "Excluir ficha?",
-        message: "Todos os gostos, medidas, horários, presentes e datas desta pessoa serão removidos.",
+        message: "Todos os gostos, links, medidas, horários, presentes e datas desta pessoa serão removidos.",
       });
       if (!ok) return;
       window.atlasUI.deleteWithUndo({
@@ -961,7 +1088,6 @@
       return;
     }
 
-    // Avançar status do presente
     const giftBtn = e.target.closest("[data-cycle-gift]");
     if (giftBtn) {
       const order = ["idea", "bought", "given"];
@@ -978,8 +1104,8 @@
       return;
     }
 
-    // Excluir horário / presente / data
     const subDeletes = [
+      ["delLink", "/api/people/links/", "Excluindo link/item..."],
       ["delSchedule", "/api/people/schedules/", "Excluindo horário..."],
       ["delGift", "/api/people/gifts/", "Excluindo ideia de presente..."],
       ["delPdate", "/api/people/dates/", "Excluindo data importante..."],

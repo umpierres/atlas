@@ -4,11 +4,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, engine
-from app.routers import finance, gym, habits, notes, people, selfcare, studies, vehicles
-
-Base.metadata.create_all(bind=engine)
+from app.routers import finance, gym, habits, notes, people, selfcare, studies, vehicles, nexus
+import app.models_nexus  # noqa: F401
+from app.routers import nexus
 
 app = FastAPI(title="Atlas — Personal Life & Knowledge Manager", version="0.3.0")
+@app.get("/nexus", include_in_schema=False)
+def read_nexus():
+    return FileResponse(STATIC_DIR / "nexus.html")
 
 app.include_router(studies.router)
 app.include_router(habits.router)
@@ -18,6 +21,8 @@ app.include_router(vehicles.router)
 app.include_router(people.router)
 app.include_router(gym.router)
 app.include_router(notes.router)
+app.include_router(nexus.router)
+
 
 STATIC_DIR = Path("static")
 STATIC_DIR.mkdir(exist_ok=True)

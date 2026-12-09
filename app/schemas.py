@@ -165,6 +165,10 @@ class ProductCreate(BaseModel):
     area: Literal["skin", "hair"]
     subcategory: str = Field(..., min_length=1, max_length=60)
     routine_slot: Optional[str] = Field(default=None, max_length=30)
+    step_order: int = Field(default=1, ge=1, le=20)
+    frequency: Literal["daily", "alternate_days", "adaptation_14d", "weekly"] = "daily"
+    adaptation_days: int = Field(default=0, ge=0, le=90)
+    usage_instructions: Optional[str] = None
     status: Literal["aprovado", "em_teste", "reprovado"] = "em_teste"
     started_date: Optional[date] = None
     notes: Optional[str] = None
@@ -175,6 +179,10 @@ class ProductUpdate(BaseModel):
     brand: Optional[str] = Field(default=None, max_length=100)
     subcategory: Optional[str] = Field(default=None, min_length=1, max_length=60)
     routine_slot: Optional[str] = Field(default=None, max_length=30)
+    step_order: Optional[int] = Field(default=None, ge=1, le=20)
+    frequency: Optional[Literal["daily", "alternate_days", "adaptation_14d", "weekly"]] = None
+    adaptation_days: Optional[int] = Field(default=None, ge=0, le=90)
+    usage_instructions: Optional[str] = None
     status: Optional[Literal["aprovado", "em_teste", "reprovado"]] = None
     started_date: Optional[date] = None
     notes: Optional[str] = None
@@ -187,12 +195,21 @@ class ProductResponse(BaseModel):
     area: str
     subcategory: str
     routine_slot: Optional[str] = None
+    step_order: int = 1
+    frequency: str = "daily"
+    adaptation_days: int = 0
+    usage_instructions: Optional[str] = None
     status: str
     started_date: Optional[date] = None
     notes: Optional[str] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProductUsageToggle(BaseModel):
+    usage_date: date = Field(default_factory=date.today)
+    slot: Literal["morning", "night", "hair"]
 
 
 # ==================== PELE & ESPINHAS ====================
@@ -332,6 +349,7 @@ class InsightsResponse(BaseModel):
     hair_30d_counts: Dict[str, int] = Field(default_factory=dict)
     hair_days_since_last: Optional[int] = None
     hair_next_suggestion: str = "Hidratação"
+
 
 # ==================== FINANCEIRO ====================
 
@@ -555,6 +573,7 @@ class FinanceGoalResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 # ==================== VEÍCULOS ====================
 
 class VehicleCreate(BaseModel):
@@ -734,6 +753,7 @@ class VehicleSummaryResponse(BaseModel):
     total_maintenance_30d: float
     total_docs_pending: float
 
+
 # ==================== PESSOAS (PERSONAL CRM) ====================
 
 class PersonPreferenceCreate(BaseModel):
@@ -833,6 +853,24 @@ class PersonImportantDateResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PersonLinkCreate(BaseModel):
+    category: str = Field(default="Link", min_length=1, max_length=40)
+    title: str = Field(..., min_length=1, max_length=160)
+    url: Optional[str] = Field(default=None, max_length=500)
+    notes: Optional[str] = Field(default=None, max_length=300)
+
+
+class PersonLinkResponse(BaseModel):
+    id: int
+    person_id: int
+    category: str
+    title: str
+    url: Optional[str] = None
+    notes: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class PersonCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     nickname: Optional[str] = Field(default=None, max_length=80)
@@ -848,6 +886,7 @@ class PersonCreate(BaseModel):
 
     shoe_size: Optional[str] = Field(default=None, max_length=20)
     foot_cm: Optional[str] = Field(default=None, max_length=20)
+    shoe_eu_us: Optional[str] = Field(default=None, max_length=30)
     ring_size: Optional[str] = Field(default=None, max_length=20)
     ring_details: Optional[str] = Field(default=None, max_length=200)
     wrist_size: Optional[str] = Field(default=None, max_length=30)
@@ -861,9 +900,26 @@ class PersonCreate(BaseModel):
     underwear_size: Optional[str] = Field(default=None, max_length=40)
 
     height: Optional[str] = Field(default=None, max_length=20)
+    weight: Optional[str] = Field(default=None, max_length=20)
     bust_cm: Optional[str] = Field(default=None, max_length=20)
     waist_cm: Optional[str] = Field(default=None, max_length=20)
     hip_cm: Optional[str] = Field(default=None, max_length=20)
+    shoulder_cm: Optional[str] = Field(default=None, max_length=20)
+    arm_cm: Optional[str] = Field(default=None, max_length=20)
+    thigh_cm: Optional[str] = Field(default=None, max_length=20)
+    inseam_cm: Optional[str] = Field(default=None, max_length=20)
+    bust_upper_cm: Optional[str] = Field(default=None, max_length=20)
+    bust_under_cm: Optional[str] = Field(default=None, max_length=20)
+    thigh_left_cm: Optional[str] = Field(default=None, max_length=20)
+    thigh_right_cm: Optional[str] = Field(default=None, max_length=20)
+    thighs_together_cm: Optional[str] = Field(default=None, max_length=20)
+    calf_cm: Optional[str] = Field(default=None, max_length=20)
+    bicep_cm: Optional[str] = Field(default=None, max_length=20)
+    forearm_cm: Optional[str] = Field(default=None, max_length=20)
+    hips_max_cm: Optional[str] = Field(default=None, max_length=20)
+    torso_length_cm: Optional[str] = Field(default=None, max_length=20)
+    foot_left_cm: Optional[str] = Field(default=None, max_length=20)
+    foot_right_cm: Optional[str] = Field(default=None, max_length=20)
     other_sizes: Optional[str] = Field(default=None, max_length=200)
 
     favorite_color: Optional[str] = Field(default=None, max_length=80)
@@ -871,6 +927,12 @@ class PersonCreate(BaseModel):
     likes: Optional[str] = None
     dislikes: Optional[str] = None
     allergies: Optional[str] = Field(default=None, max_length=240)
+    pix_key: Optional[str] = Field(default=None, max_length=140)
+    zodiac_sign: Optional[str] = Field(default=None, max_length=30)
+    blood_type: Optional[str] = Field(default=None, max_length=15)
+    clothing_style: Optional[str] = Field(default=None, max_length=200)
+    perfume_preference: Optional[str] = Field(default=None, max_length=160)
+    important_details: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -889,6 +951,7 @@ class PersonUpdate(BaseModel):
 
     shoe_size: Optional[str] = Field(default=None, max_length=20)
     foot_cm: Optional[str] = Field(default=None, max_length=20)
+    shoe_eu_us: Optional[str] = Field(default=None, max_length=30)
     ring_size: Optional[str] = Field(default=None, max_length=20)
     ring_details: Optional[str] = Field(default=None, max_length=200)
     wrist_size: Optional[str] = Field(default=None, max_length=30)
@@ -902,9 +965,26 @@ class PersonUpdate(BaseModel):
     underwear_size: Optional[str] = Field(default=None, max_length=40)
 
     height: Optional[str] = Field(default=None, max_length=20)
+    weight: Optional[str] = Field(default=None, max_length=20)
     bust_cm: Optional[str] = Field(default=None, max_length=20)
     waist_cm: Optional[str] = Field(default=None, max_length=20)
     hip_cm: Optional[str] = Field(default=None, max_length=20)
+    shoulder_cm: Optional[str] = Field(default=None, max_length=20)
+    arm_cm: Optional[str] = Field(default=None, max_length=20)
+    thigh_cm: Optional[str] = Field(default=None, max_length=20)
+    inseam_cm: Optional[str] = Field(default=None, max_length=20)
+    bust_upper_cm: Optional[str] = Field(default=None, max_length=20)
+    bust_under_cm: Optional[str] = Field(default=None, max_length=20)
+    thigh_left_cm: Optional[str] = Field(default=None, max_length=20)
+    thigh_right_cm: Optional[str] = Field(default=None, max_length=20)
+    thighs_together_cm: Optional[str] = Field(default=None, max_length=20)
+    calf_cm: Optional[str] = Field(default=None, max_length=20)
+    bicep_cm: Optional[str] = Field(default=None, max_length=20)
+    forearm_cm: Optional[str] = Field(default=None, max_length=20)
+    hips_max_cm: Optional[str] = Field(default=None, max_length=20)
+    torso_length_cm: Optional[str] = Field(default=None, max_length=20)
+    foot_left_cm: Optional[str] = Field(default=None, max_length=20)
+    foot_right_cm: Optional[str] = Field(default=None, max_length=20)
     other_sizes: Optional[str] = Field(default=None, max_length=200)
 
     favorite_color: Optional[str] = Field(default=None, max_length=80)
@@ -912,6 +992,12 @@ class PersonUpdate(BaseModel):
     likes: Optional[str] = None
     dislikes: Optional[str] = None
     allergies: Optional[str] = Field(default=None, max_length=240)
+    pix_key: Optional[str] = Field(default=None, max_length=140)
+    zodiac_sign: Optional[str] = Field(default=None, max_length=30)
+    blood_type: Optional[str] = Field(default=None, max_length=15)
+    clothing_style: Optional[str] = Field(default=None, max_length=200)
+    perfume_preference: Optional[str] = Field(default=None, max_length=160)
+    important_details: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -933,6 +1019,7 @@ class PersonResponse(BaseModel):
 
     shoe_size: Optional[str] = None
     foot_cm: Optional[str] = None
+    shoe_eu_us: Optional[str] = None
     ring_size: Optional[str] = None
     ring_details: Optional[str] = None
     wrist_size: Optional[str] = None
@@ -946,9 +1033,26 @@ class PersonResponse(BaseModel):
     underwear_size: Optional[str] = None
 
     height: Optional[str] = None
+    weight: Optional[str] = None
     bust_cm: Optional[str] = None
+    bust_upper_cm: Optional[str] = None
+    bust_under_cm: Optional[str] = None
+    thigh_left_cm: Optional[str] = None
+    thigh_right_cm: Optional[str] = None
+    thighs_together_cm: Optional[str] = None
+    calf_cm: Optional[str] = None
+    bicep_cm: Optional[str] = None
+    forearm_cm: Optional[str] = None
+    hips_max_cm: Optional[str] = None
+    torso_length_cm: Optional[str] = None
+    foot_left_cm: Optional[str] = None
+    foot_right_cm: Optional[str] = None
     waist_cm: Optional[str] = None
     hip_cm: Optional[str] = None
+    shoulder_cm: Optional[str] = None
+    arm_cm: Optional[str] = None
+    thigh_cm: Optional[str] = None
+    inseam_cm: Optional[str] = None
     other_sizes: Optional[str] = None
 
     favorite_color: Optional[str] = None
@@ -956,12 +1060,19 @@ class PersonResponse(BaseModel):
     likes: Optional[str] = None
     dislikes: Optional[str] = None
     allergies: Optional[str] = None
+    pix_key: Optional[str] = None
+    zodiac_sign: Optional[str] = None
+    blood_type: Optional[str] = None
+    clothing_style: Optional[str] = None
+    perfume_preference: Optional[str] = None
+    important_details: Optional[str] = None
     notes: Optional[str] = None
 
     preferences: List[PersonPreferenceResponse] = Field(default_factory=list)
     schedules: List[PersonScheduleResponse] = Field(default_factory=list)
     gift_ideas: List[PersonGiftResponse] = Field(default_factory=list)
     important_dates: List[PersonImportantDateResponse] = Field(default_factory=list)
+    links: List[PersonLinkResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -981,6 +1092,7 @@ class PeopleSummaryResponse(BaseModel):
     favorites_count: int
     upcoming_events: List[PersonCalendarEvent]
     people: List[PersonResponse]
+
 
 # ==================== ACADEMIA ====================
 
