@@ -1254,6 +1254,9 @@ class GeneralNoteCreate(BaseModel):
     content: str = ""
     color: Literal["violet", "sage", "sky", "rose", "coral", "amber", "neutral"] = "violet"
     is_pinned: bool = False
+    is_pending: bool = False
+    is_done: bool = False
+    due_date: Optional[date] = None
 
 
 class GeneralNoteUpdate(BaseModel):
@@ -1263,6 +1266,9 @@ class GeneralNoteUpdate(BaseModel):
     content: Optional[str] = None
     color: Optional[Literal["violet", "sage", "sky", "rose", "coral", "amber", "neutral"]] = None
     is_pinned: Optional[bool] = None
+    is_pending: Optional[bool] = None
+    is_done: Optional[bool] = None
+    due_date: Optional[date] = None
 
 
 class GeneralNoteResponse(BaseModel):
@@ -1273,6 +1279,9 @@ class GeneralNoteResponse(BaseModel):
     content: str
     color: str
     is_pinned: bool
+    is_pending: bool = False
+    is_done: bool = False
+    due_date: Optional[date] = None
     created_at: datetime
     updated_at: datetime
 

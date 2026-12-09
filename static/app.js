@@ -63,6 +63,16 @@ const SENSITIVITY_LABELS = {
   alta: "Irritada / Sensível",
 };
 
+const NOTE_COLOR_BORDER = {
+  violet: "#7c3aed",
+  sage: "#16a34a",
+  sky: "#0284c7",
+  rose: "#e11d48",
+  coral: "#ea580c",
+  amber: "#d97706",
+  neutral: "#64748b",
+};
+
 const state = {
   selectedDate: todayIso,
   hubYear: new Date().getFullYear(),
@@ -83,6 +93,7 @@ const state = {
   insights: null,
   subjects: [],
   sessions: [],
+  notes: [],
   pendingFinance: [],
   financeAccounts: [],
   vehicleSummary: null,
@@ -216,6 +227,20 @@ function getPhaseLabelForDate(isoDate) {
   return `Dia ${day}`;
 }
 
+function buildNoteDueBadge(note) {
+  if (!note.due_date) {
+    return { label: "S/ prazo", cls: "pill-neutral" };
+  }
+  const [, m, d] = note.due_date.split("-");
+  const shortDate = `${d}/${m}`;
+  const diff = daysBetween(todayIso, note.due_date);
+  if (diff < 0) return { label: `Atras. ${shortDate}`, cls: "pill-danger" };
+  if (diff === 0) return { label: "Hoje", cls: "pill-coral" };
+  if (diff === 1) return { label: "Amanhã", cls: "pill-amber" };
+  if (diff <= 5) return { label: `${shortDate} · ${diff}d`, cls: "pill-amber" };
+  return { label: shortDate, cls: "pill-sky" };
+}
+
 // ==================== NAVEGAÇÃO & SUB-ABAS ====================
 
 function switchView(viewId) {
@@ -273,6 +298,7 @@ async function refreshAll() {
     ["insights", apiFetch("/api/selfcare/insights")],
     ["subjects", apiFetch("/api/subjects")],
     ["sessions", apiFetch("/api/sessions")],
+    ["notes", apiFetch("/api/notes")],
     ["pendingFinance", apiFetch("/api/finance/transactions?status_filter=pending")],
     ["financeAccounts", apiFetch("/api/finance/accounts")],
     ["vehicleSummary", apiFetch("/api/vehicles/summary")],
@@ -305,7 +331,65 @@ async function refreshAll() {
 
 window.addEventListener("atlas:data-changed", refreshAll);
 
-// ==================== 1. CENTRAL: CALENDÁRIO, VENCIMENTOS & PADRÕES ====================
+// ==================== 1. CENTRAL: PENDÊNCIAS, CALENDÁRIO, VENCIMENTOS & PADRÕES ====================
+
+function getOpenPendingNotes() {
+  return (state.notes || [])
+    .filter((n) => n.is_pending && !n.is_done)
+    .sort((a, b) => {
+      if (a.due_date && b.due_date) {
+        const cmp = a.due_date.localeCompare(b.due_date);
+        if (cmp !== 0) return cmp;
+      } else if (a.due_date) {
+        return -1;
+      } else if (b.due_date) {
+        return 1;
+      }
+      if (Boolean(b.is_pinned) !== Boolean(a.is_pinned)) {
+        return b.is_pinned ? 1 : -1;
+      }
+      return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+    });
+}
+
+function renderHubPendingNotes() {
+  const listEl = document.getElementById("hub-pending-notes-list");
+  const countEl = document.getElementById("hub-pending-count");
+  if (!listEl) return;
+
+  const open = getOpenPendingNotes();
+  const overdueCnt = open.filter((n) => n.due_date && n.due_date < todayIso).length;
+
+  if (countEl) {
+    countEl.textContent = String(open.length);
+    countEl.className = `pill ${overdueCnt ? "pill-danger" : open.length ? "pill-amber" : "pill-sage"}`;
+  }
+
+  if (!open.length) {
+    listEl.innerHTML = `<p class="muted small">Nenhuma pendência em aberto.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = open
+    .map((n) => {
+      const badge = buildNoteDueBadge(n);
+      const accent = NOTE_COLOR_BORDER[n.color] || NOTE_COLOR_BORDER.amber;
+      const sub = (n.content || "").trim();
+      const tooltip = `${n.title}${sub ? ` — ${sub}` : ""}${n.due_date ? ` (Prazo: ${formatDateBR(n.due_date)})` : ""}`;
+
+      return `
+        <div class="pending-mini-row" style="border-left-color:${accent};" title="${escapeHtml(tooltip)}">
+          <button type="button" class="pending-check-btn" data-hub-done-note="${n.id}" title="Marcar como feita">✓</button>
+          <div class="pending-mini-body" data-hub-open-note="${n.id}">
+            <span class="pending-mini-title">${n.is_pinned ? "★ " : ""}${escapeHtml(n.title)}</span>
+            ${sub ? `<span class="pending-mini-sub">${escapeHtml(sub)}</span>` : ""}
+          </div>
+          <span class="pill pending-mini-due ${badge.cls}">${escapeHtml(badge.label)}</span>
+        </div>
+      `;
+    })
+    .join("");
+}
 
 function getDueItemsForMonth(year, month) {
   const map = {};
@@ -313,6 +397,19 @@ function getDueItemsForMonth(year, month) {
     if (!map[iso]) map[iso] = [];
     map[iso].push(item);
   };
+
+  (state.notes || []).forEach((n) => {
+    if (n.is_pending && !n.is_done && n.due_date) {
+      addItem(n.due_date, {
+        kind: "note",
+        noteId: n.id,
+        title: n.title,
+        sub: n.category,
+        amount: null,
+        overdue: n.due_date < todayIso,
+      });
+    }
+  });
 
   (state.pendingFinance || []).forEach((t) => {
     if (t.tx_type === "expense" || t.tx_type === "savings") {
@@ -426,6 +523,25 @@ function renderHubView() {
     pretty.charAt(0).toUpperCase() + pretty.slice(1);
   document.getElementById("hub-month-label").textContent = formatMonthLabel(state.hubYear, state.hubMonth);
 
+  const openPending = getOpenPendingNotes();
+  const overdueNotes = openPending.filter((n) => n.due_date && n.due_date < todayIso).length;
+  const dueTodayNotes = openPending.filter((n) => n.due_date === todayIso).length;
+  const kpiPendingEl = document.getElementById("kpi-pending");
+  if (kpiPendingEl) {
+    kpiPendingEl.textContent = openPending.length ? `${openPending.length} aberta(s)` : "Zerado";
+    kpiPendingEl.className = `kpi-value ${overdueNotes ? "val-neg" : openPending.length ? "" : "val-pos"}`;
+    const subEl = document.getElementById("kpi-pending-sub");
+    if (subEl) {
+      if (!openPending.length) subEl.textContent = "Tudo feito por enquanto";
+      else if (overdueNotes) subEl.textContent = `${overdueNotes} atrasada(s)${dueTodayNotes ? ` · ${dueTodayNotes} hoje` : ""}`;
+      else if (dueTodayNotes) subEl.textContent = `${dueTodayNotes} vence(m) hoje`;
+      else {
+        const nextDated = openPending.find((n) => n.due_date);
+        subEl.textContent = nextDated ? `Próxima: ${formatDateBR(nextDated.due_date)}` : "Sem prazo definido";
+      }
+    }
+  }
+
   const limit7 = shiftDate(todayIso, 7);
   const dueSoon = getAllUpcomingDueItems().filter((i) => i.date <= limit7);
   const overdueCnt = dueSoon.filter((i) => i.overdue).length;
@@ -464,6 +580,7 @@ function renderHubView() {
     document.getElementById("kpi-skin-sub").textContent = `Últimos 30d: ${ins.acne_last_30_days}`;
   }
 
+  renderHubPendingNotes();
   renderMonthlyCalendar("hub-calendar", state.hubYear, state.hubMonth, state.selectedDate, "hub");
   renderDayPanel();
   renderInsights();
@@ -495,20 +612,22 @@ function renderMonthlyCalendar(containerId, year, month, activeIso, mode) {
     if (mode === "hub") {
       const dueItems = dueMap[iso] || [];
       const hasOverdue = dueItems.some((d) => d.overdue);
+      const hasNote = dueItems.some((d) => d.kind === "note");
       const hasBill = dueItems.some((d) => d.kind === "bill");
       const hasVeh = dueItems.some((d) => d.kind === "vehicle");
       const hasPerson = dueItems.some((d) => d.kind === "person");
 
       if (hasOverdue) classes.push("is-due-overdue");
-      else if (hasBill || hasVeh) classes.push("is-due-bill");
+      else if (hasBill || hasVeh || hasNote) classes.push("is-due-bill");
 
-      if (hasOverdue) dots += `<i class="dot dot-danger" title="Vencido"></i>`;
+      if (hasOverdue) dots += `<i class="dot dot-danger" title="Atrasado / Vencido"></i>`;
       else if (hasBill) dots += `<i class="dot dot-amber" title="Conta / Fatura"></i>`;
+      if (hasNote && !hasOverdue) dots += `<i class="dot dot-violet" title="Pendência / Anotação"></i>`;
       if (hasVeh) dots += `<i class="dot dot-sky" title="Veículo"></i>`;
       if (hasPerson) dots += `<i class="dot dot-rose" title="Aniversário / Data"></i>`;
       if (habitDates.has(iso)) dots += `<i class="dot dot-sage" title="Hábitos"></i>`;
       if (skinDates.has(iso)) dots += `<i class="dot dot-coral" title="Pele"></i>`;
-      if (hairDates.has(iso)) dots += `<i class="dot dot-violet" title="Cabelo"></i>`;
+      if (hairDates.has(iso) && !hasNote) dots += `<i class="dot dot-violet" title="Cabelo"></i>`;
     } else {
       const cyc = cycleByDate[iso];
       const isPeriod = cyc && ["light", "moderate", "heavy"].includes(cyc.flow_level);
@@ -574,22 +693,45 @@ function renderDayPanel() {
   dueItems.forEach((item) => {
     const pillCls = item.overdue
       ? "pill-danger"
+      : item.kind === "note"
+      ? "pill-violet"
       : item.kind === "vehicle"
       ? "pill-sky"
       : item.kind === "person"
       ? "pill-rose"
       : "pill-amber";
-    const pillLbl = item.kind === "vehicle" ? "Veículo" : item.kind === "person" ? "Pessoas" : "Conta";
-    rows.push(`
-      <div class="item-card">
-        <div>
-          <span class="pill ${pillCls}">${pillLbl}</span>
-          <strong class="small" style="margin-left:6px;">${escapeHtml(item.title)}</strong>
-          ${item.sub ? `<div class="muted small">${escapeHtml(item.sub)}</div>` : ""}
+    const pillLbl =
+      item.kind === "note"
+        ? "Pendência"
+        : item.kind === "vehicle"
+        ? "Veículo"
+        : item.kind === "person"
+        ? "Pessoas"
+        : "Conta";
+
+    if (item.kind === "note" && item.noteId) {
+      rows.push(`
+        <div class="item-card">
+          <div style="cursor:pointer;" data-hub-open-note="${item.noteId}">
+            <span class="pill ${pillCls}">${pillLbl}</span>
+            <strong class="small" style="margin-left:6px;">${escapeHtml(item.title)}</strong>
+            ${item.sub ? `<div class="muted small">${escapeHtml(item.sub)}</div>` : ""}
+          </div>
+          <button type="button" class="btn-chip" data-hub-done-note="${item.noteId}">✓ Feito</button>
         </div>
-        ${item.amount ? `<strong class="small val-neg">${brlFmt.format(item.amount)}</strong>` : ""}
-      </div>
-    `);
+      `);
+    } else {
+      rows.push(`
+        <div class="item-card">
+          <div>
+            <span class="pill ${pillCls}">${pillLbl}</span>
+            <strong class="small" style="margin-left:6px;">${escapeHtml(item.title)}</strong>
+            ${item.sub ? `<div class="muted small">${escapeHtml(item.sub)}</div>` : ""}
+          </div>
+          ${item.amount ? `<strong class="small val-neg">${brlFmt.format(item.amount)}</strong>` : ""}
+        </div>
+      `);
+    }
   });
 
   if (ctx && (ctx.skincare_morning || ctx.skincare_night || ctx.skin_oiliness || ctx.skin_sensitivity || ctx.skincare_notes)) {
@@ -1380,6 +1522,42 @@ async function changeSelectedDate(newIso) {
   renderSkinView();
 }
 
+document.getElementById("hub-open-new-pending")?.addEventListener("click", () => {
+  switchView("notes-view");
+  window.dispatchEvent(new CustomEvent("atlas:open-note", { detail: { createPending: true } }));
+});
+
+document.getElementById("hub-quick-pending-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const titleInput = document.getElementById("hub-quick-title");
+  const dueInput = document.getElementById("hub-quick-due");
+  const title = titleInput?.value.trim();
+  if (!title) return;
+
+  try {
+    await apiFetch("/api/notes", {
+      method: "POST",
+      body: {
+        title,
+        category: "Pendências",
+        content: "",
+        color: "amber",
+        is_pinned: false,
+        is_pending: true,
+        is_done: false,
+        due_date: dueInput?.value || null,
+      },
+    });
+    if (titleInput) titleInput.value = "";
+    if (dueInput) dueInput.value = "";
+    await refreshAll();
+    window.dispatchEvent(new CustomEvent("atlas:notes-refresh"));
+    showToast("Pendência adicionada!", "success");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+});
+
 document.getElementById("skin-date-picker")?.addEventListener("change", async (e) => {
   if (e.target.value) await changeSelectedDate(e.target.value);
 });
@@ -1493,6 +1671,28 @@ document.getElementById("habit-mode").addEventListener("change", (e) => {
 
 // Cliques delegados globais
 document.addEventListener("click", async (e) => {
+  const hubDoneNote = e.target.closest("[data-hub-done-note]");
+  if (hubDoneNote) {
+    const id = Number(hubDoneNote.dataset.hubDoneNote);
+    try {
+      await apiFetch(`/api/notes/${id}`, { method: "PATCH", body: { is_done: true } });
+      await refreshAll();
+      window.dispatchEvent(new CustomEvent("atlas:notes-refresh"));
+      showToast("Pendência concluída!", "success");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+    return;
+  }
+
+  const hubOpenNote = e.target.closest("[data-hub-open-note]");
+  if (hubOpenNote) {
+    const id = Number(hubOpenNote.dataset.hubOpenNote);
+    switchView("notes-view");
+    window.dispatchEvent(new CustomEvent("atlas:open-note", { detail: { id } }));
+    return;
+  }
+
   const openSkinDate = e.target.closest("[data-open-skin-date]");
   if (openSkinDate) {
     await changeSelectedDate(openSkinDate.dataset.openSkinDate);

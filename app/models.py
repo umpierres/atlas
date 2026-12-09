@@ -154,8 +154,8 @@ class Product(Base):
     name = Column(String(140), nullable=False)
     brand = Column(String(100), nullable=True)
     area = Column(String(20), nullable=False)  # "skin" ou "hair"
-    subcategory = Column(String(60), nullable=False)  # Ex: Gel de limpeza, Hidratante, Protetor solar
-    routine_slot = Column(String(30), nullable=True)  # Manhã, Noite, Manhã e Noite, Pontual / Semanal
+    subcategory = Column(String(60), nullable=False)
+    routine_slot = Column(String(30), nullable=True)
     step_order = Column(Integer, default=1, nullable=False)
     frequency = Column(String(30), default="daily", nullable=False)  # daily, alternate_days, adaptation_14d, weekly
     adaptation_days = Column(Integer, default=0, nullable=False)
@@ -731,5 +731,8 @@ class GeneralNote(Base):
     content = Column(Text, default="", nullable=False)
     color = Column(String(20), default="violet", nullable=False)
     is_pinned = Column(Boolean, default=False, nullable=False)
+    is_pending = Column(Boolean, default=False, nullable=False, index=True)
+    is_done = Column(Boolean, default=False, nullable=False, index=True)
+    due_date = Column(Date, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
     updated_at = Column(DateTime, default=datetime.now, nullable=False)

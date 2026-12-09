@@ -1,9 +1,19 @@
 (() => {
   const notesState = {
     notes: [],
-    allCategories: new Set(),
     selectedId: null,
-    isDraftPinned: false,
+    isPinnedDraft: false,
+    isNewDraft: false,
+  };
+
+  const COLOR_BORDER = {
+    violet: "#7c3aed",
+    sage: "#16a34a",
+    sky: "#0284c7",
+    rose: "#e11d48",
+    coral: "#ea580c",
+    amber: "#d97706",
+    neutral: "#64748b",
   };
 
   function esc(val) {
@@ -11,22 +21,70 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
-  function fmtDateTime(iso) {
+  function todayStr() {
+    const dt = new Date();
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  }
+
+  function fmtDate(iso) {
     if (!iso) return "";
-    const dt = new Date(iso);
+    const [y, m, d] = iso.split("-");
+    return `${d}/${m}/${y}`;
+  }
+
+  function fmtDateTime(isoStr) {
+    if (!isoStr) return "";
+    const dt = new Date(isoStr);
     if (Number.isNaN(dt.getTime())) return "";
     return dt.toLocaleString("pt-BR", {
       day: "2-digit",
       month: "2-digit",
+      year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     });
   }
 
-  const toast = (msg, type = "info") => window.atlasUI.toast(msg, { type });
+  function daysUntil(iso) {
+    if (!iso) return null;
+    const t = todayStr();
+    const [y1, m1, d1] = t.split("-").map(Number);
+    const [y2, m2, d2] = iso.split("-").map(Number);
+    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+  }
+
+  function buildDuePill(note) {
+    if (!note.due_date) {
+      return note.is_pending && !note.is_done
+        ? `<span class="pill pill-neutral">Sem prazo</span>`
+        : "";
+    }
+    if (note.is_done) {
+      return `<span class="pill pill-neutral">Prazo: ${fmtDate(note.due_date)}</span>`;
+    }
+    const diff = daysUntil(note.due_date);
+    if (diff < 0) {
+      return `<span class="pill pill-danger">Atrasada (${fmtDate(note.due_date)})</span>`;
+    }
+    if (diff === 0) {
+      return `<span class="pill pill-coral">Hoje (${fmtDate(note.due_date)})</span>`;
+    }
+    if (diff === 1) {
+      return `<span class="pill pill-amber">Amanhã (${fmtDate(note.due_date)})</span>`;
+    }
+    if (diff <= 5) {
+      return `<span class="pill pill-amber">Faltam ${diff}d (${fmtDate(note.due_date)})</span>`;
+    }
+    return `<span class="pill pill-sky">Até ${fmtDate(note.due_date)}</span>`;
+  }
+
+  function toast(msg, type = "info") {
+    if (window.atlasUI?.toast) window.atlasUI.toast(msg, { type });
+  }
 
   async function req(url, options = {}) {
     const cfg = { ...options };
@@ -47,159 +105,225 @@
     return res.json();
   }
 
-  async function loadNotes(selectNoteId = undefined) {
-    const params = new URLSearchParams();
-    const q = document.getElementById("notes-search")?.value?.trim();
-    const cat = document.getElementById("notes-filter-cat")?.value;
-    const pinned = document.getElementById("notes-filter-pinned")?.checked;
+  function notifyGlobal() {
+    window.dispatchEvent(new CustomEvent("atlas:data-changed"));
+  }
 
-    if (q) params.set("search", q);
-    if (cat) params.set("category", cat);
-    if (pinned) params.set("pinned_only", "true");
-
+  async function loadNotes(selectId = null, keepEditor = false) {
     try {
-      const list = await req(`/api/notes?${params.toString()}`);
-      notesState.notes = list;
-      list.forEach((n) => {
-        if (n.category) notesState.allCategories.add(n.category);
-      });
+      notesState.notes = await req("/api/notes");
+      populateCategoryFilter();
 
-      if (selectNoteId !== undefined) {
-        notesState.selectedId = selectNoteId;
-      } else if (notesState.selectedId && !list.some((n) => n.id === notesState.selectedId)) {
-        notesState.selectedId = list[0]?.id || null;
-      } else if (!notesState.selectedId && list.length) {
-        notesState.selectedId = list[0].id;
+      if (selectId !== null) {
+        notesState.selectedId = selectId;
+        notesState.isNewDraft = false;
+      } else if (
+        notesState.selectedId &&
+        !notesState.notes.some((n) => n.id === notesState.selectedId)
+      ) {
+        notesState.selectedId = null;
       }
 
-      renderCategoryFilter();
       renderNotesList();
-      renderEditor();
+
+      if (!keepEditor) {
+        const current = notesState.notes.find((n) => n.id === notesState.selectedId);
+        if (current) {
+          fillEditor(current);
+        } else if (!notesState.isNewDraft) {
+          showEmptyEditor();
+        }
+      }
     } catch (err) {
+      console.error("Erro ao carregar anotações:", err);
       toast(`Anotações: ${err.message}`, "danger");
     }
   }
 
-  function renderCategoryFilter() {
+  function populateCategoryFilter() {
     const sel = document.getElementById("notes-filter-cat");
-    const current = sel.value;
-    const cats = Array.from(notesState.allCategories).sort((a, b) => a.localeCompare(b));
+    if (!sel) return;
+    const prev = sel.value;
+    const cats = Array.from(new Set(notesState.notes.map((n) => n.category).filter(Boolean))).sort();
     sel.innerHTML =
       `<option value="">Todas categorias</option>` +
       cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-    sel.value = current;
+    sel.value = cats.includes(prev) ? prev : "";
   }
 
   function renderNotesList() {
-    const el = document.getElementById("notes-list");
-    if (!notesState.notes.length) {
-      el.innerHTML = `<p class="muted small">Nenhuma anotação encontrada. Clique em <strong>+ Nova Anotação</strong>.</p>`;
+    const listEl = document.getElementById("notes-list");
+    if (!listEl) return;
+
+    const q = (document.getElementById("notes-search")?.value || "").trim().toLowerCase();
+    const cat = document.getElementById("notes-filter-cat")?.value || "";
+    const pinnedOnly = Boolean(document.getElementById("notes-filter-pinned")?.checked);
+    const pendingFilter = document.getElementById("notes-filter-pending")?.value || "";
+
+    const filtered = notesState.notes.filter((n) => {
+      if (cat && n.category !== cat) return false;
+      if (pinnedOnly && !n.is_pinned) return false;
+      if (pendingFilter === "open" && (!n.is_pending || n.is_done)) return false;
+      if (pendingFilter === "done" && !n.is_done) return false;
+      if (pendingFilter === "notes_only" && n.is_pending) return false;
+      if (q) {
+        const hay = `${n.title} ${n.content || ""} ${n.tags || ""} ${n.category || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<p class="muted small">Nenhuma anotação encontrada para os filtros atuais.</p>`;
       return;
     }
 
-    el.innerHTML = notesState.notes
+    listEl.innerHTML = filtered
       .map((n) => {
-        const tagsHtml = n.tags
-          ? n.tags
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean)
-              .slice(0, 3)
-              .map((t) => `<span class="pill pill-neutral">#${esc(t)}</span>`)
-              .join("")
-          : "";
+        const isSel = n.id === notesState.selectedId && !notesState.isNewDraft;
+        const accent = COLOR_BORDER[n.color] || COLOR_BORDER.violet;
+        const preview = (n.content || "").trim().slice(0, 90);
+        const duePill = buildDuePill(n);
 
         return `
-          <div class="note-list-item color-${esc(n.color)} ${n.id === notesState.selectedId ? "selected" : ""}" data-select-note="${n.id}">
-            <div class="item-top">
-              <strong class="small">${n.is_pinned ? "📌 " : ""}${esc(n.title)}</strong>
-              <span class="muted" style="font-size:0.7rem;">${fmtDateTime(n.updated_at)}</span>
+          <div class="item-card column" data-note-select="${n.id}" style="cursor:pointer; border-left:3px solid ${accent}; ${isSel ? "background:rgba(124,58,237,0.08);" : ""} ${n.is_done ? "opacity:0.62;" : ""}">
+            <div class="item-top" style="gap:6px;">
+              <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+                ${n.is_pending ? `
+                  <button type="button" class="pill clickable-status ${n.is_done ? "pill-sage" : "pill-amber"}" data-note-quick-done="${n.id}" data-done="${n.is_done ? "1" : "0"}" title="${n.is_done ? "Reabrir pendência" : "Marcar como feita"}">
+                    ${n.is_done ? "✓ Feita" : "Fazer"}
+                  </button>
+                ` : ""}
+                <strong style="${n.is_done ? "text-decoration:line-through;" : ""} overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${n.is_pinned ? "★ " : ""}${esc(n.title)}
+                </strong>
+              </div>
+              <span class="pill pill-neutral">${esc(n.category)}</span>
             </div>
-            ${n.content ? `<div class="note-preview">${esc(n.content)}</div>` : ""}
-            <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
-              <span class="pill pill-${esc(n.color)}">${esc(n.category)}</span>
-              ${tagsHtml}
-            </div>
+            ${(duePill || n.tags) ? `
+              <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
+                ${duePill}
+                ${(n.tags || "")
+                  .split(",")
+                  .map((t) => t.trim())
+                  .filter(Boolean)
+                  .slice(0, 3)
+                  .map((t) => `<span class="pill pill-violet">#${esc(t)}</span>`)
+                  .join("")}
+              </div>
+            ` : ""}
+            ${preview ? `<div class="muted small" style="margin-top:2px;">${esc(preview)}${n.content.length > 90 ? "…" : ""}</div>` : ""}
           </div>
         `;
       })
       .join("");
   }
 
-  function updatePinButton(isPinned) {
-    const btn = document.getElementById("note-pin-btn");
-    btn.textContent = isPinned ? "📌 Fixada" : "Fixar";
-    btn.style.borderColor = isPinned ? "var(--amber)" : "";
-    btn.style.color = isPinned ? "var(--amber)" : "";
+  function showEmptyEditor() {
+    document.getElementById("notes-empty-state")?.classList.remove("hidden");
+    document.getElementById("notes-form")?.classList.add("hidden");
   }
 
-  function renderEditor() {
-    const emptyEl = document.getElementById("notes-empty-state");
-    const formEl = document.getElementById("notes-form");
-    const note = notesState.notes.find((n) => n.id === notesState.selectedId);
+  function updatePinButtonVisual() {
+    const btn = document.getElementById("note-pin-btn");
+    if (!btn) return;
+    btn.textContent = notesState.isPinnedDraft ? "★ Fixada" : "Fixar";
+    btn.className = notesState.isPinnedDraft ? "btn-primary" : "btn-secondary";
+  }
 
-    if (!note && notesState.selectedId !== "NEW") {
-      emptyEl.classList.remove("hidden");
-      formEl.classList.add("hidden");
-      return;
+  function fillEditor(note) {
+    notesState.selectedId = note.id;
+    notesState.isNewDraft = false;
+    notesState.isPinnedDraft = Boolean(note.is_pinned);
+
+    document.getElementById("notes-empty-state")?.classList.add("hidden");
+    document.getElementById("notes-form")?.classList.remove("hidden");
+
+    document.getElementById("note-id").value = String(note.id);
+    document.getElementById("note-title").value = note.title || "";
+    document.getElementById("note-category").value = note.category || "Geral";
+    document.getElementById("note-tags").value = note.tags || "";
+    document.getElementById("note-color").value = note.color || "violet";
+    document.getElementById("note-content").value = note.content || "";
+
+    const pendingEl = document.getElementById("note-is-pending");
+    const doneEl = document.getElementById("note-is-done");
+    const dueEl = document.getElementById("note-due-date");
+    if (pendingEl) pendingEl.checked = Boolean(note.is_pending);
+    if (doneEl) doneEl.checked = Boolean(note.is_done);
+    if (dueEl) dueEl.value = note.due_date || "";
+
+    document.getElementById("note-del-btn")?.classList.remove("hidden");
+    const meta = document.getElementById("note-meta-info");
+    if (meta) {
+      meta.textContent = `Atualizada em ${fmtDateTime(note.updated_at)}`;
     }
+    updatePinButtonVisual();
+  }
 
-    emptyEl.classList.add("hidden");
-    formEl.classList.remove("hidden");
+  function openNewNoteDraft(asPending = false) {
+    notesState.selectedId = null;
+    notesState.isNewDraft = true;
+    notesState.isPinnedDraft = false;
 
-    if (notesState.selectedId === "NEW") {
-      document.getElementById("note-id").value = "";
-      document.getElementById("note-title").value = "";
-      document.getElementById("note-category").value = document.getElementById("notes-filter-cat").value || "Geral";
-      document.getElementById("note-tags").value = "";
-      document.getElementById("note-color").value = "violet";
-      document.getElementById("note-content").value = "";
-      document.getElementById("note-meta-info").textContent = "Nova anotação (não salva)";
-      document.getElementById("note-del-btn").classList.add("hidden");
-      notesState.isDraftPinned = false;
-      updatePinButton(false);
-    } else {
-      document.getElementById("note-id").value = String(note.id);
-      document.getElementById("note-title").value = note.title;
-      document.getElementById("note-category").value = note.category || "Geral";
-      document.getElementById("note-tags").value = note.tags || "";
-      document.getElementById("note-color").value = note.color || "violet";
-      document.getElementById("note-content").value = note.content || "";
-      document.getElementById("note-meta-info").textContent = `Atualizada em ${fmtDateTime(note.updated_at)}`;
-      document.getElementById("note-del-btn").classList.remove("hidden");
-      notesState.isDraftPinned = Boolean(note.is_pinned);
-      updatePinButton(note.is_pinned);
-    }
+    document.getElementById("notes-empty-state")?.classList.add("hidden");
+    document.getElementById("notes-form")?.classList.remove("hidden");
+
+    document.getElementById("note-id").value = "";
+    document.getElementById("note-title").value = "";
+    document.getElementById("note-category").value = asPending ? "Pendências" : "Geral";
+    document.getElementById("note-tags").value = "";
+    document.getElementById("note-color").value = asPending ? "amber" : "violet";
+    document.getElementById("note-content").value = "";
+
+    const pendingEl = document.getElementById("note-is-pending");
+    const doneEl = document.getElementById("note-is-done");
+    const dueEl = document.getElementById("note-due-date");
+    if (pendingEl) pendingEl.checked = asPending;
+    if (doneEl) doneEl.checked = false;
+    if (dueEl) dueEl.value = "";
+
+    document.getElementById("note-del-btn")?.classList.add("hidden");
+    const meta = document.getElementById("note-meta-info");
+    if (meta) meta.textContent = "Nova anotação (não salva)";
+
+    updatePinButtonVisual();
+    renderNotesList();
+    setTimeout(() => document.getElementById("note-title")?.focus(), 30);
   }
 
   async function saveCurrentNote() {
-    const id = document.getElementById("note-id").value;
-    const title = document.getElementById("note-title").value.trim();
+    const title = document.getElementById("note-title")?.value.trim();
     if (!title) {
-      toast("Informe um título para a anotação.", "warning");
-      document.getElementById("note-title").focus();
+      toast("Digite um título para a anotação.", "warning");
       return;
     }
 
+    const editId = document.getElementById("note-id")?.value;
+    const dueVal = document.getElementById("note-due-date")?.value || null;
     const payload = {
       title,
-      category: document.getElementById("note-category").value.trim() || "Geral",
-      tags: document.getElementById("note-tags").value.trim() || null,
-      color: document.getElementById("note-color").value,
-      content: document.getElementById("note-content").value,
-      is_pinned: notesState.isDraftPinned,
+      category: document.getElementById("note-category")?.value.trim() || "Geral",
+      tags: document.getElementById("note-tags")?.value.trim() || null,
+      color: document.getElementById("note-color")?.value || "violet",
+      content: document.getElementById("note-content")?.value || "",
+      is_pinned: notesState.isPinnedDraft,
+      is_pending: Boolean(document.getElementById("note-is-pending")?.checked),
+      is_done: Boolean(document.getElementById("note-is-done")?.checked),
+      due_date: dueVal,
     };
 
     try {
-      if (id) {
-        const updated = await req(`/api/notes/${id}`, { method: "PATCH", body: payload });
-        await loadNotes(updated.id);
+      let saved;
+      if (editId) {
+        saved = await req(`/api/notes/${editId}`, { method: "PATCH", body: payload });
         toast("Anotação salva!", "success");
       } else {
-        const created = await req("/api/notes", { method: "POST", body: payload });
-        await loadNotes(created.id);
+        saved = await req("/api/notes", { method: "POST", body: payload });
         toast("Anotação criada!", "success");
       }
+      await loadNotes(saved.id);
+      notifyGlobal();
     } catch (err) {
       toast(err.message, "danger");
     }
@@ -207,72 +331,132 @@
 
   // ==================== EVENTOS ====================
 
-  document.getElementById("notes-new-btn").addEventListener("click", () => {
-    notesState.selectedId = "NEW";
-    renderNotesList();
-    renderEditor();
-    setTimeout(() => document.getElementById("note-title").focus(), 30);
-  });
+  document.getElementById("notes-new-btn")?.addEventListener("click", () => openNewNoteDraft(false));
+  document.getElementById("notes-new-pending-btn")?.addEventListener("click", () => openNewNoteDraft(true));
 
-  document.getElementById("notes-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    saveCurrentNote();
-  });
+  document.getElementById("notes-search")?.addEventListener("input", renderNotesList);
+  document.getElementById("notes-filter-cat")?.addEventListener("change", renderNotesList);
+  document.getElementById("notes-filter-pinned")?.addEventListener("change", renderNotesList);
+  document.getElementById("notes-filter-pending")?.addEventListener("change", renderNotesList);
 
-  // Atalho Ctrl + S quando estiver na aba de Anotações
-  document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-      const notesView = document.getElementById("notes-view");
-      if (notesView?.classList.contains("active") && !document.getElementById("notes-form").classList.contains("hidden")) {
-        e.preventDefault();
-        saveCurrentNote();
-      }
+  // Ao marcar prazo em uma nota nova, marca automaticamente como pendência
+  document.getElementById("note-due-date")?.addEventListener("change", (e) => {
+    const pendingEl = document.getElementById("note-is-pending");
+    if (e.target.value && pendingEl && !pendingEl.checked) {
+      pendingEl.checked = true;
     }
   });
 
-  document.getElementById("note-pin-btn").addEventListener("click", async () => {
-    notesState.isDraftPinned = !notesState.isDraftPinned;
-    updatePinButton(notesState.isDraftPinned);
-    const id = document.getElementById("note-id").value;
-    if (id) {
+  document.getElementById("note-pin-btn")?.addEventListener("click", async () => {
+    notesState.isPinnedDraft = !notesState.isPinnedDraft;
+    updatePinButtonVisual();
+    const editId = document.getElementById("note-id")?.value;
+    if (editId) {
       try {
-        await req(`/api/notes/${id}`, { method: "PATCH", body: { is_pinned: notesState.isDraftPinned } });
-        await loadNotes(Number(id));
+        await req(`/api/notes/${editId}`, {
+          method: "PATCH",
+          body: { is_pinned: notesState.isPinnedDraft },
+        });
+        await loadNotes(Number(editId), true);
+        notifyGlobal();
       } catch (err) {
         toast(err.message, "danger");
       }
     }
   });
 
-  document.getElementById("note-del-btn").addEventListener("click", () => {
-    const id = document.getElementById("note-id").value;
-    if (!id) return;
-    const cardEl = document.querySelector(`[data-select-note="${id}"]`);
-    window.atlasUI.deleteWithUndo({
-      label: "Excluindo anotação...",
-      cardEl,
-      onCommit: async () => {
-        await req(`/api/notes/${id}`, { method: "DELETE" });
-        await loadNotes(null);
-      },
-    });
+  document.getElementById("note-del-btn")?.addEventListener("click", async () => {
+    const editId = document.getElementById("note-id")?.value;
+    if (!editId) return;
+    const ok = window.atlasUI?.confirm
+      ? await window.atlasUI.confirm({
+          title: "Excluir anotação?",
+          message: "Esta anotação será removida permanentemente.",
+        })
+      : confirm("Excluir esta anotação?");
+    if (!ok) return;
+
+    try {
+      await req(`/api/notes/${editId}`, { method: "DELETE" });
+      notesState.selectedId = null;
+      notesState.isNewDraft = false;
+      showEmptyEditor();
+      await loadNotes();
+      notifyGlobal();
+      toast("Anotação excluída.", "success");
+    } catch (err) {
+      toast(err.message, "danger");
+    }
   });
 
-  document.getElementById("notes-list").addEventListener("click", (e) => {
-    const item = e.target.closest("[data-select-note]");
-    if (!item) return;
-    notesState.selectedId = Number(item.dataset.selectNote);
-    renderNotesList();
-    renderEditor();
+  document.getElementById("notes-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await saveCurrentNote();
   });
 
-  let searchTimer = null;
-  document.getElementById("notes-search").addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => loadNotes(), 220);
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      const notesView = document.getElementById("notes-view");
+      const form = document.getElementById("notes-form");
+      if (notesView?.classList.contains("active") && form && !form.classList.contains("hidden")) {
+        e.preventDefault();
+        saveCurrentNote();
+      }
+    }
   });
-  document.getElementById("notes-filter-cat").addEventListener("change", () => loadNotes());
-  document.getElementById("notes-filter-pinned").addEventListener("change", () => loadNotes());
+
+  document.addEventListener("click", async (e) => {
+    const quickDone = e.target.closest("[data-note-quick-done]");
+    if (quickDone) {
+      e.stopPropagation();
+      const id = Number(quickDone.dataset.noteQuickDone);
+      const nextDone = quickDone.dataset.done !== "1";
+      try {
+        await req(`/api/notes/${id}`, { method: "PATCH", body: { is_done: nextDone } });
+        await loadNotes(notesState.selectedId);
+        notifyGlobal();
+        toast(nextDone ? "Pendência concluída!" : "Pendência reaberta.", "success");
+      } catch (err) {
+        toast(err.message, "danger");
+      }
+      return;
+    }
+
+    const card = e.target.closest("[data-note-select]");
+    if (card) {
+      const id = Number(card.dataset.noteSelect);
+      const note = notesState.notes.find((n) => n.id === id);
+      if (note) {
+        fillEditor(note);
+        renderNotesList();
+      }
+    }
+  });
+
+  // Sincronização quando a tela inicial concluir/abrir alguma pendência
+  window.addEventListener("atlas:notes-refresh", () => {
+    loadNotes(notesState.selectedId, notesState.isNewDraft);
+  });
+
+  window.addEventListener("atlas:open-note", async (e) => {
+    const targetId = e.detail?.id;
+    const createPending = Boolean(e.detail?.createPending);
+    if (createPending) {
+      openNewNoteDraft(true);
+      return;
+    }
+    if (targetId) {
+      if (!notesState.notes.some((n) => n.id === targetId)) {
+        await loadNotes(targetId);
+      } else {
+        const note = notesState.notes.find((n) => n.id === targetId);
+        if (note) {
+          fillEditor(note);
+          renderNotesList();
+        }
+      }
+    }
+  });
 
   loadNotes();
 })();

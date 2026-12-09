@@ -8,6 +8,120 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    .hub-bento-3 {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.25fr) minmax(300px, 0.95fr) minmax(280px, 0.85fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 1360px) {
+      .hub-bento-3 {
+        grid-template-columns: minmax(380px, 1.2fr) minmax(300px, 1fr);
+      }
+      .hub-bento-3 .hub-right {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 920px) {
+      .hub-bento-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+    .hub-pending-panel {
+      display: flex;
+      flex-direction: column;
+      max-height: 560px;
+    }
+    .hub-pending-scroll {
+      overflow-y: auto;
+      padding-right: 4px;
+      gap: 6px;
+    }
+    .pending-mini-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-left: 3px solid #d97706;
+      transition: background 0.15s ease;
+    }
+    .pending-mini-row:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .pending-check-btn {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: transparent;
+      color: transparent;
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0;
+    }
+    .pending-check-btn:hover {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+    }
+    .pending-mini-body {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .pending-mini-title {
+      font-size: 0.83rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+    .pending-mini-sub {
+      font-size: 0.72rem;
+      opacity: 0.62;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+      margin-top: 1px;
+    }
+    .pending-mini-due {
+      flex-shrink: 0;
+      font-size: 0.7rem !important;
+      padding: 2px 7px !important;
+    }
+    .hub-quick-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .hub-quick-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 9px;
+      font-size: 0.82rem;
+    }
+    .hub-quick-row input[type="date"] {
+      width: 118px;
+      padding: 6px 6px;
+      font-size: 0.76rem;
+    }
+    .hub-quick-row button {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -40,6 +154,10 @@
         <button class="nav-item" data-view="notes-view">
           <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Anotações</span>
+        </button>
+        <button class="nav-item" data-view="trips-view">
+          <svg viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+          <span>Viagens</span>
         </button>
         <button class="nav-item" data-view="vehicles-view">
           <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2h-2l2 5h-6l-2-3H5"/><path d="M9 17.5h6l2.5-6.5"/></svg>
@@ -103,7 +221,12 @@
           </div>
         </header>
 
-        <div class="kpi-grid">
+        <div class="kpi-grid kpi-5">
+          <div class="kpi-card" data-jump="notes-view">
+            <span class="kpi-label">Pendências</span>
+            <strong class="kpi-value" id="kpi-pending">0</strong>
+            <span class="kpi-sub" id="kpi-pending-sub">Tudo feito por enquanto</span>
+          </div>
           <div class="kpi-card" data-jump="finance-view">
             <span class="kpi-label">Contas &amp; Vencimentos</span>
             <strong class="kpi-value" id="kpi-due">0</strong>
@@ -126,17 +249,18 @@
           </div>
         </div>
 
-        <div class="hub-bento">
+        <div class="hub-bento-3">
+          <!-- COLUNA 1: CALENDÁRIO + ALERTAS -->
           <div class="hub-left">
             <div class="panel hub-cal-panel">
               <div class="panel-header">
                 <h2>Visão Mensal</h2>
                 <div class="legend">
-                  <span><i class="dot dot-amber"></i>Contas / Fatura</span>
+                  <span><i class="dot dot-violet"></i>Pendências</span>
+                  <span><i class="dot dot-amber"></i>Contas</span>
                   <span><i class="dot dot-sky"></i>Veículos</span>
                   <span><i class="dot dot-sage"></i>Hábitos</span>
                   <span><i class="dot dot-coral"></i>Pele</span>
-                  <span><i class="dot dot-violet"></i>Cabelo</span>
                 </div>
               </div>
               <div class="cal-weekdays">
@@ -154,6 +278,29 @@
             </div>
           </div>
 
+          <!-- COLUNA 2: PENDÊNCIAS COMPACTAS AO LADO DO CALENDÁRIO -->
+          <div class="panel hub-pending-panel">
+            <div class="panel-header" style="margin-bottom:8px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <h2>Pendências</h2>
+                <span class="pill pill-amber" id="hub-pending-count">0</span>
+              </div>
+              <div style="display:flex; gap:5px;">
+                <button type="button" class="btn-chip" data-jump="notes-view" title="Ver todas as anotações">Todas</button>
+                <button type="button" class="btn-chip" id="hub-open-new-pending" title="Criar com detalhes">+</button>
+              </div>
+            </div>
+
+            <form id="hub-quick-pending-form" class="hub-quick-row">
+              <input type="text" id="hub-quick-title" placeholder="Nova pendência..." required />
+              <input type="date" id="hub-quick-due" title="Prazo (fazer até)" />
+              <button type="submit" class="btn-primary" title="Adicionar">+</button>
+            </form>
+
+            <div id="hub-pending-notes-list" class="stack hub-pending-scroll"></div>
+          </div>
+
+          <!-- COLUNA 3: PAINEL DO DIA -->
           <div class="panel hub-right">
             <div class="panel-header">
               <h2 id="day-panel-title">Painel do Dia</h2>
@@ -205,6 +352,63 @@
             <hr class="sep" />
             <h3>Resumo &amp; Vencimentos do Dia</h3>
             <div id="day-panel-summary" class="stack hub-day-scroll"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIAGENS ==================== -->
+      <section id="trips-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Viagens</h1>
+            <p class="subtitle">Roteiro dia a dia, reservas de voo e hospedagem, orçamento dividido, mala e lugares para visitar.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-primary" id="trp-open-new-modal" type="button">+ Nova Viagem</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Viagens Cadastradas</span>
+            <strong class="kpi-value" id="trp-kpi-total">0</strong>
+            <span class="kpi-sub" id="trp-kpi-total-sub">0 ativa(s) / em planejamento</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Próxima Viagem</span>
+            <strong class="kpi-value" id="trp-kpi-next">—</strong>
+            <span class="kpi-sub" id="trp-kpi-next-sub">Sem data futura marcada</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Custo Estimado (Sua Parte)</span>
+            <strong class="kpi-value" id="trp-kpi-cost">R$ 0,00</strong>
+            <span class="kpi-sub" id="trp-kpi-cost-sub">Selecione uma viagem</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Mala &amp; Checklist</span>
+            <strong class="kpi-value" id="trp-kpi-pack">—</strong>
+            <span class="kpi-sub" id="trp-kpi-pack-sub">Selecione uma viagem</span>
+          </div>
+        </div>
+
+        <div class="people-split">
+          <div class="panel">
+            <div class="form-grid" style="margin-bottom:12px; gap:8px;">
+              <input type="text" id="trp-search" placeholder="Buscar destino, título, companhia..." />
+              <select id="trp-filter-status">
+                <option value="">Todos os status</option>
+                <option value="planejando">Planejando</option>
+                <option value="confirmada">Confirmada</option>
+                <option value="em_andamento">Em andamento</option>
+                <option value="concluida">Concluída</option>
+                <option value="cancelada">Cancelada</option>
+              </select>
+            </div>
+            <div id="trp-list" class="stack"></div>
+          </div>
+
+          <div class="panel" id="trp-detail-panel">
+            <p class="muted small">Selecione uma viagem à esquerda ou clique em <strong>+ Nova Viagem</strong> para começar.</p>
           </div>
         </div>
       </section>
@@ -323,7 +527,6 @@
           <button class="subtab-btn" data-skin-tab="skin-tab-products">Meus Produtos de Rosto</button>
         </div>
 
-        <!-- SUB-ABA 1: ROTINA, CHECK-INS & ESPINHAS -->
         <div id="skin-tab-overview" class="subtab-panel active">
           <div class="panel">
             <div class="panel-header">
@@ -409,7 +612,6 @@
           </div>
         </div>
 
-        <!-- SUB-ABA 2: PRATELEIRA EXCLUSIVA DE ROSTO -->
         <div id="skin-tab-products" class="subtab-panel">
           <div class="panel">
             <div class="panel-header">
@@ -1045,14 +1247,15 @@
         </div>
       </section>
 
-      <!-- ==================== ANOTAÇÕES GERAIS ==================== -->
+      <!-- ==================== ANOTAÇÕES & PENDÊNCIAS ==================== -->
       <section id="notes-view" class="view">
         <header class="page-header">
           <div>
-            <h1>Anotações Gerais</h1>
-            <p class="subtitle">Organize ideias, listas, lembretes e referências por categoria ou tags.</p>
+            <h1>Anotações &amp; Pendências</h1>
+            <p class="subtitle">Organize ideias, listas e pendências com prazo — tudo marcado como pendência fica fixo no Dashboard até concluir.</p>
           </div>
           <div class="date-switcher">
+            <button class="btn-secondary" id="notes-new-pending-btn" type="button">+ Nova Pendência</button>
             <button class="btn-primary" id="notes-new-btn" type="button">+ Nova Anotação</button>
           </div>
         </header>
@@ -1063,20 +1266,26 @@
               <input type="text" id="notes-search" placeholder="Buscar título, conteúdo ou tag..." />
               <div class="row-2">
                 <select id="notes-filter-cat"><option value="">Todas categorias</option></select>
-                <label class="toggle-box"><input type="checkbox" id="notes-filter-pinned" /><span>Só fixadas</span></label>
+                <select id="notes-filter-pending">
+                  <option value="">Todas (notas + pendências)</option>
+                  <option value="open">Pendências em aberto</option>
+                  <option value="done">Concluídas</option>
+                  <option value="notes_only">Só anotações comuns</option>
+                </select>
               </div>
+              <label class="toggle-box"><input type="checkbox" id="notes-filter-pinned" /><span>Só fixadas ★</span></label>
             </div>
             <div id="notes-list" class="stack"></div>
           </div>
 
           <div class="panel" id="notes-editor-panel">
             <div id="notes-empty-state" class="muted small" style="padding:24px 8px;">
-              Selecione uma anotação à esquerda ou clique em <strong>+ Nova Anotação</strong> para escrever.
+              Selecione uma anotação à esquerda ou clique em <strong>+ Nova Pendência</strong> / <strong>+ Nova Anotação</strong> para escrever.
             </div>
             <form id="notes-form" class="form-grid hidden">
               <input type="hidden" id="note-id" value="" />
               <div style="display:flex; gap:8px; align-items:center;">
-                <input type="text" id="note-title" class="note-title-input" placeholder="Título da anotação..." required />
+                <input type="text" id="note-title" class="note-title-input" placeholder="Título da anotação ou pendência..." required />
                 <button type="button" class="btn-secondary" id="note-pin-btn" title="Fixar no topo">Fixar</button>
                 <button type="button" class="btn-delete" id="note-del-btn">Excluir</button>
               </div>
@@ -1085,18 +1294,23 @@
                   <label for="note-category">Categoria</label>
                   <input type="text" id="note-category" list="note-cat-list" value="Geral" required />
                   <datalist id="note-cat-list">
+                    <option value="Pendências"></option>
+                    <option value="Compras"></option>
+                    <option value="Casa & Rotina"></option>
+                    <option value="Saúde"></option>
+                    <option value="Pessoal"></option>
+                    <option value="Viagens"></option>
                     <option value="Geral"></option>
                     <option value="Ideias"></option>
                     <option value="Listas"></option>
                     <option value="Trabalho"></option>
                     <option value="Estudos"></option>
                     <option value="Filmes & Livros"></option>
-                    <option value="Viagens"></option>
                   </datalist>
                 </div>
                 <div>
                   <label for="note-tags">Tags (vírgula)</label>
-                  <input type="text" id="note-tags" placeholder="Ex: urgente, sql, compras" />
+                  <input type="text" id="note-tags" placeholder="Ex: urgente, natal, compras" />
                 </div>
                 <div>
                   <label for="note-color">Cor</label>
@@ -1111,6 +1325,24 @@
                   </select>
                 </div>
               </div>
+              <div class="row-3">
+                <div>
+                  <label for="note-due-date">Prazo / Fazer até (opcional)</label>
+                  <input type="date" id="note-due-date" />
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                  <label class="toggle-box" style="width:100%;">
+                    <input type="checkbox" id="note-is-pending" />
+                    <span>Pendência (mostrar na tela inicial)</span>
+                  </label>
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                  <label class="toggle-box" style="width:100%;">
+                    <input type="checkbox" id="note-is-done" />
+                    <span>Concluída ✓</span>
+                  </label>
+                </div>
+              </div>
               <textarea id="note-content" class="note-editor-area" placeholder="Escreva aqui... (atalho: Ctrl + S para salvar)"></textarea>
               <div class="item-top">
                 <span class="muted small" id="note-meta-info"></span>
@@ -1121,6 +1353,281 @@
         </div>
       </section>
     </main>
+  </div>
+
+<!-- ==================== MODAIS DE VIAGENS ==================== -->
+
+  <div id="trp-trip-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2 id="trp-modal-title">Nova Viagem</h2>
+        <button type="button" class="modal-close-x" data-close-modal="trp-trip-modal">&times;</button>
+      </div>
+      <form id="trp-trip-form" class="form-grid">
+        <input type="hidden" id="trp-edit-id" value="" />
+        <div class="row-2">
+          <div><label for="trp-title">Nome da Viagem</label><input type="text" id="trp-title" placeholder="Ex: Férias de Junho, Fim de Semana..." required /></div>
+          <div><label for="trp-destination">Destino Principal</label><input type="text" id="trp-destination" placeholder="Ex: Destino..." required /></div>
+        </div>
+        <div class="row-3">
+          <div><label for="trp-origin">Origem / Saída</label><input type="text" id="trp-origin" placeholder="Ex: Cidade de saída" /></div>
+          <div><label for="trp-start">Ida</label><input type="date" id="trp-start" /></div>
+          <div><label for="trp-end">Volta</label><input type="date" id="trp-end" /></div>
+        </div>
+        <div class="row-3">
+          <div>
+            <label for="trp-status">Status</label>
+            <select id="trp-status">
+              <option value="planejando">Planejando</option>
+              <option value="confirmada">Confirmada</option>
+              <option value="em_andamento">Em andamento</option>
+              <option value="concluida">Concluída</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+          </div>
+          <div><label for="trp-companions">Companhia</label><input type="text" id="trp-companions" placeholder="Ex: Só eu, Casal, Amigos..." /></div>
+          <div><label for="trp-budget">Orçamento (Sua parte R$)</label><input type="number" step="0.01" min="0" id="trp-budget" placeholder="0,00" /></div>
+        </div>
+        <div><label for="trp-notes">Notas gerais / Estilo da viagem</label><textarea id="trp-notes" rows="2" placeholder="Preferências de hospedagem, clima esperado, observações..."></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="trp-trip-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Viagem</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trp-itinerary-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2 id="ti-modal-title">Nova Atividade no Roteiro</h2>
+        <button type="button" class="modal-close-x" data-close-modal="trp-itinerary-modal">&times;</button>
+      </div>
+      <form id="trp-itinerary-form" class="form-grid">
+        <input type="hidden" id="ti-edit-id" value="" />
+        <input type="hidden" id="ti-source-place-id" value="" />
+        <div class="row-3">
+          <div><label for="ti-day">Dia nº</label><input type="number" min="1" max="90" id="ti-day" value="1" required /></div>
+          <div><label for="ti-date">Data (auto)</label><input type="date" id="ti-date" /></div>
+          <div>
+            <label for="ti-period">Turno</label>
+            <select id="ti-period">
+              <option value="Manhã">Manhã</option>
+              <option value="Tarde">Tarde</option>
+              <option value="Noite">Noite</option>
+              <option value="Livre">Livre</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-3">
+          <div><label for="ti-time">Horário</label><input type="time" id="ti-time" /></div>
+          <div style="grid-column: span 2;"><label for="ti-title">Atividade / Passeio</label><input type="text" id="ti-title" placeholder="Ex: Check-in na pousada, Jantar no centro..." required /></div>
+        </div>
+        <div class="row-3">
+          <div>
+            <label for="ti-category">Categoria</label>
+            <select id="ti-category">
+              <option value="Passeio">Passeio</option>
+              <option value="Restaurante">Restaurante / Café</option>
+              <option value="Deslocamento">Deslocamento</option>
+              <option value="Hospedagem">Check-in / Out</option>
+              <option value="Compras">Compras</option>
+              <option value="Descanso">Descanso / Livre</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+          <div><label for="ti-location">Local / Bairro</label><input type="text" id="ti-location" placeholder="Endereço ou ponto de referência" /></div>
+          <div><label for="ti-cost">Custo est. (R$)</label><input type="number" step="0.01" min="0" id="ti-cost" placeholder="0,00" /></div>
+        </div>
+        <div><label for="ti-link">Link (Maps, Instagram, ingresso — opcional)</label><input type="url" id="ti-link" placeholder="https://..." /></div>
+        <div><label for="ti-notes">Observações</label><textarea id="ti-notes" rows="2" placeholder="Horário de funcionamento, o que levar..."></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="trp-itinerary-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar no Roteiro</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trp-booking-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box">
+      <div class="fin-modal-header">
+        <h2 id="tb-modal-title">Nova Reserva / Transporte</h2>
+        <button type="button" class="modal-close-x" data-close-modal="trp-booking-modal">&times;</button>
+      </div>
+      <form id="trp-booking-form" class="form-grid">
+        <input type="hidden" id="tb-edit-id" value="" />
+        <div class="row-3">
+          <div>
+            <label for="tb-type">Tipo</label>
+            <select id="tb-type">
+              <option value="hospedagem">Hospedagem (Pousada / Airbnb)</option>
+              <option value="voo">Voo</option>
+              <option value="transporte">Transporte / Transfer / Carro</option>
+              <option value="ingresso">Ingresso / Passeio</option>
+              <option value="seguro">Seguro Viagem</option>
+              <option value="outro">Outro</option>
+            </select>
+          </div>
+          <div style="grid-column: span 2;"><label for="tb-title">Título</label><input type="text" id="tb-title" placeholder="Ex: Voo Ida POA → IMP, Pousada X..." required /></div>
+        </div>
+        <div class="row-2">
+          <div><label for="tb-provider">Companhia / Plataforma</label><input type="text" id="tb-provider" placeholder="Ex: Azul, LATAM, Airbnb, Booking" /></div>
+          <div><label for="tb-code">Localizador / Código</label><input type="text" id="tb-code" placeholder="Ex: ABC123" /></div>
+        </div>
+        <div class="row-2">
+          <div class="row-2">
+            <div><label for="tb-start-date">Início / Check-in</label><input type="date" id="tb-start-date" /></div>
+            <div><label for="tb-start-time">Hora</label><input type="time" id="tb-start-time" /></div>
+          </div>
+          <div class="row-2">
+            <div><label for="tb-end-date">Fim / Check-out</label><input type="date" id="tb-end-date" /></div>
+            <div><label for="tb-end-time">Hora</label><input type="time" id="tb-end-time" /></div>
+          </div>
+        </div>
+        <div><label for="tb-location">Endereço / Aeroporto / Terminal</label><input type="text" id="tb-location" placeholder="Endereço completo ou trecho" /></div>
+        <div class="row-3">
+          <div><label for="tb-cost">Valor Total (R$)</label><input type="number" step="0.01" min="0" id="tb-cost" placeholder="0,00" /></div>
+          <div><label for="tb-split">Dividir por (pessoas)</label><input type="number" min="1" max="20" id="tb-split" value="1" /></div>
+          <div>
+            <label for="tb-status">Pagamento</label>
+            <select id="tb-status">
+              <option value="pendente">Pendente</option>
+              <option value="pago">Pago</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+        </div>
+        <div><label for="tb-link">Link da reserva (opcional)</label><input type="url" id="tb-link" placeholder="https://..." /></div>
+        <div><label for="tb-notes">Observações (bagagem, política de cancelamento...)</label><textarea id="tb-notes" rows="2"></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="trp-booking-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Reserva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trp-expense-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:480px;">
+      <div class="fin-modal-header">
+        <h2 id="te-modal-title">Novo Gasto da Viagem</h2>
+        <button type="button" class="modal-close-x" data-close-modal="trp-expense-modal">&times;</button>
+      </div>
+      <form id="trp-expense-form" class="form-grid">
+        <input type="hidden" id="te-edit-id" value="" />
+        <div class="row-2">
+          <div><label for="te-title">Descrição</label><input type="text" id="te-title" placeholder="Ex: Jantar, Uber, Passeio de barco..." required /></div>
+          <div>
+            <label for="te-category">Categoria</label>
+            <select id="te-category">
+              <option value="Alimentação">Alimentação</option>
+              <option value="Transporte Local">Transporte Local</option>
+              <option value="Passeios">Passeios</option>
+              <option value="Compras">Compras / Lembranças</option>
+              <option value="Hospedagem">Hospedagem</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-3">
+          <div><label for="te-amount">Valor Total (R$)</label><input type="number" step="0.01" min="0.01" id="te-amount" required /></div>
+          <div><label for="te-split">Dividir por</label><input type="number" min="1" max="20" id="te-split" value="1" /></div>
+          <div><label for="te-date">Data</label><input type="date" id="te-date" required /></div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="te-status">Status</label>
+            <select id="te-status">
+              <option value="previsto">Previsto / Estimado</option>
+              <option value="pago">Pago</option>
+            </select>
+          </div>
+          <div><label for="te-notes">Observação</label><input type="text" id="te-notes" placeholder="Quem pagou, detalhes..." /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="trp-expense-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Gasto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trp-checklist-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:440px;">
+      <div class="fin-modal-header">
+        <h2>Adicionar Item à Mala</h2>
+        <button type="button" class="modal-close-x" data-close-modal="trp-checklist-modal">&times;</button>
+      </div>
+      <form id="trp-checklist-form" class="form-grid">
+        <div class="row-2">
+          <div>
+            <label for="tc-category">Categoria</label>
+            <select id="tc-category">
+              <option value="Roupas">Roupas</option>
+              <option value="Documentos">Documentos</option>
+              <option value="Skincare & Higiene">Skincare &amp; Higiene</option>
+              <option value="Eletrônicos">Eletrônicos</option>
+              <option value="Remédios">Remédios</option>
+              <option value="Antes de Sair">Antes de Sair</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div><label for="tc-qty">Quantidade</label><input type="number" min="1" max="99" id="tc-qty" value="1" /></div>
+        </div>
+        <div><label for="tc-title">Item</label><input type="text" id="tc-title" placeholder="Ex: Biquíni, Protetor solar, Adaptador..." required /></div>
+        <div><label for="tc-notes">Observação (opcional)</label><input type="text" id="tc-notes" placeholder="Mala de mão, despachada..." /></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="trp-checklist-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trp-place-modal" class="fin-modal-overlay hidden">
+    <div class="fin-modal-box" style="max-width:480px;">
+      <div class="fin-modal-header">
+        <h2 id="tp-modal-title">Novo Lugar / Link</h2>
+        <button type="button" class="modal-close-x" data-close-modal="trp-place-modal">&times;</button>
+      </div>
+      <form id="trp-place-form" class="form-grid">
+        <input type="hidden" id="tp-edit-id" value="" />
+        <div class="row-2">
+          <div><label for="tp-name">Nome do Lugar</label><input type="text" id="tp-name" placeholder="Ex: Restaurante X, Praia Y..." required /></div>
+          <div>
+            <label for="tp-category">Categoria</label>
+            <select id="tp-category">
+              <option value="Restaurante">Restaurante / Café</option>
+              <option value="Passeio">Passeio / Ponto Turístico</option>
+              <option value="Praia / Natureza">Praia / Natureza</option>
+              <option value="Compras">Compras / Feira</option>
+              <option value="Vida Noturna">Bar / Noite</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="tp-status">Status</label>
+            <select id="tp-status">
+              <option value="quero_ir">Quero ir</option>
+              <option value="no_roteiro">No roteiro</option>
+              <option value="fui">Fui ✓</option>
+              <option value="descartado">Descartado</option>
+            </select>
+          </div>
+          <div><label for="tp-cost">Preço médio (R$)</label><input type="number" step="0.01" min="0" id="tp-cost" placeholder="0,00" /></div>
+        </div>
+        <div><label for="tp-address">Endereço / Bairro</label><input type="text" id="tp-address" placeholder="Localização" /></div>
+        <div><label for="tp-link">Link (Google Maps, Instagram, TikTok, site)</label><input type="url" id="tp-link" placeholder="https://..." /></div>
+        <div><label for="tp-notes">Observações (prato recomendado, melhor horário...)</label><textarea id="tp-notes" rows="2"></textarea></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="trp-place-modal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Lugar</button>
+        </div>
+      </form>
+    </div>
   </div>
 
 <!-- ==================== MODAIS DO FINANCEIRO ==================== -->
@@ -1996,7 +2503,7 @@
     </div>
   </div>
 
-  <!-- Modal: Produto (Rosto OU Cabelo — com Ordem, Frequência e Como Usar) -->
+  <!-- Modal: Produto (Rosto OU Cabelo) -->
   <div id="sc-product-modal" class="fin-modal-overlay hidden">
     <div class="fin-modal-box" style="max-width:520px;">
       <div class="fin-modal-header">
@@ -2197,6 +2704,7 @@
   <script src="/static/people.js"></script>
   <script src="/static/gym.js"></script>
   <script src="/static/notes.js"></script>
+  <script src="/static/trips.js"></script>
 
 </body>
 </html>

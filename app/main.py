@@ -4,14 +4,23 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, engine
-from app.routers import finance, gym, habits, notes, people, selfcare, studies, vehicles, nexus
 import app.models_nexus  # noqa: F401
-from app.routers import nexus
+import app.models_trips  # noqa: F401
+from app.routers import finance, gym, habits, nexus, notes, people, selfcare, studies, trips, vehicles
 
-app = FastAPI(title="Atlas — Personal Life & Knowledge Manager", version="0.3.0")
+app = FastAPI(title="Atlas — Personal Life & Knowledge Manager", version="0.4.0")
+
+STATIC_DIR = Path("static")
+STATIC_DIR.mkdir(exist_ok=True)
+
+UPLOADS_DIR = Path("uploads")
+(UPLOADS_DIR / "skin").mkdir(parents=True, exist_ok=True)
+
+
 @app.get("/nexus", include_in_schema=False)
 def read_nexus():
     return FileResponse(STATIC_DIR / "nexus.html")
+
 
 app.include_router(studies.router)
 app.include_router(habits.router)
@@ -22,14 +31,9 @@ app.include_router(people.router)
 app.include_router(gym.router)
 app.include_router(notes.router)
 app.include_router(nexus.router)
+app.include_router(trips.router)
 
-
-STATIC_DIR = Path("static")
-STATIC_DIR.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-UPLOADS_DIR = Path("uploads")
-(UPLOADS_DIR / "skin").mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 
