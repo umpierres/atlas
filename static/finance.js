@@ -69,15 +69,16 @@
       document.querySelectorAll(`[id="${id}"]`).forEach((el) => el.remove());
     });
 
-    if (!$("fin-modal-fallback-style")) {
-      const style = document.createElement("style");
-      style.id = "fin-modal-fallback-style";
-      style.textContent = `
-        .fin-modal-overlay.hidden { display: none !important; }
-        .fin-modal-overlay { z-index: 9990; }
-      `;
-      document.head.appendChild(style);
-    }
+    $("fin-modal-fallback-style")?.remove();
+    const style = document.createElement("style");
+    style.id = "fin-modal-fallback-style";
+    style.textContent = `
+      .fin-modal-overlay.hidden { display: none !important; }
+      .fin-modal-overlay { z-index: 9990; }
+      #atlas-modal-root, .atlas-modal-backdrop { z-index: 10050 !important; }
+      #atlas-toast-stack { z-index: 10060 !important; }
+    `;
+    document.head.appendChild(style);
 
     const wrap = document.createElement("div");
     wrap.id = "fin-modals-root";
@@ -475,6 +476,7 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (document.querySelector(".atlas-modal-backdrop")) return;
       document.querySelectorAll(".fin-modal-overlay:not(.hidden)").forEach((m) => m.classList.add("hidden"));
     }
   });
@@ -755,7 +757,7 @@
                 ${t.status === "paid" ? "Pago" : "Pendente"}
               </button>
               <button type="button" class="btn-chip" data-fin-edit-tx="${t.id}">Editar</button>
-              <button type="button" class="btn-delete" data-fin-del-tx="${t.id}" data-has-group="${t.installment_group ? "1" : ""}">Excluir</button>
+              <button type="button" class="btn-delete" data-fin-del-tx="${t.id}" data-has-group="${t.installment_group ? "1" : ""}" data-is-fixed="${t.is_fixed ? "1" : ""}">Excluir</button>
             </div>
           </div>
         `;
@@ -1181,8 +1183,39 @@
 
       try {
         if (finState.editTxId) {
-          await req(`/api/finance/transactions/${finState.editTxId}`, { method: "PATCH", body: payload });
-          toast("Lançamento atualizado!", "success");
+          const origTx = finState.transactions.find((t) => String(t.id) === String(finState.editTxId));
+          let scope = "single";
+
+          if (origTx && (origTx.installment_group || origTx.is_fixed)) {
+            const isInst = Boolean(origTx.installment_group);
+            const choice = await window.atlasUI.confirm({
+              title: isInst ? "Atualizar parcelamento" : "Atualizar lançamento fixo",
+              message: isInst
+                ? "Este lançamento faz parte de um parcelamento. Onde deseja aplicar as alterações?"
+                : "Este é um lançamento fixo recorrente. Onde deseja aplicar as alterações?",
+              buttons: [
+                { label: "Cancelar", value: null, variant: "secondary" },
+                { label: isInst ? "Só esta parcela" : "Só este mês", value: "single", variant: "secondary" },
+                { label: "Este e próximos", value: "future", variant: "primary" },
+                { label: "Todos", value: "all", variant: "primary" },
+              ],
+            });
+            if (!choice) return;
+            scope = choice;
+          }
+
+          await req(`/api/finance/transactions/${finState.editTxId}?scope=${scope}`, {
+            method: "PATCH",
+            body: payload,
+          });
+          toast(
+            scope === "all"
+              ? "Todos os lançamentos atualizados!"
+              : scope === "future"
+              ? "Este e os próximos atualizados!"
+              : "Lançamento atualizado!",
+            "success"
+          );
         } else {
           const allowInst = tx_type === "expense" || tx_type === "income";
           await req("/api/finance/transactions", {
@@ -1413,27 +1446,39 @@
       if (delTx) {
         const txId = delTx.dataset.finDelTx;
         const cardEl = delTx.closest(".item-card");
-        let delGroup = false;
+        const tx = finState.transactions.find((t) => String(t.id) === String(txId));
+        let scope = "single";
 
-        if (delTx.dataset.hasGroup === "1") {
+        if (tx && (tx.installment_group || tx.is_fixed)) {
+          const isInst = Boolean(tx.installment_group);
           const choice = await window.atlasUI.confirm({
-            title: "Excluir parcelamento",
-            message: "Este lançamento faz parte de um parcelamento. O que deseja excluir?",
+            title: isInst ? "Excluir parcelamento" : "Excluir lançamento fixo",
+            message: isInst
+              ? "Este lançamento faz parte de um parcelamento. O que deseja excluir?"
+              : "Este é um lançamento fixo recorrente. O que deseja excluir?",
             buttons: [
               { label: "Cancelar", value: null, variant: "secondary" },
-              { label: "Só esta parcela", value: "single", variant: "warning" },
-              { label: "Todas as parcelas", value: "all", variant: "danger" },
+              { label: isInst ? "Só esta parcela" : "Só este mês", value: "single", variant: "warning" },
+              { label: "Este e próximos", value: "future", variant: "danger" },
+              { label: "Todos", value: "all", variant: "danger" },
             ],
           });
           if (!choice) return;
-          delGroup = choice === "all";
+          scope = choice;
         }
 
+        const undoLabel =
+          scope === "all"
+            ? "Excluindo todos os lançamentos..."
+            : scope === "future"
+            ? "Excluindo este e os próximos..."
+            : "Excluindo lançamento...";
+
         window.atlasUI.deleteWithUndo({
-          label: delGroup ? "Excluindo todas as parcelas..." : "Excluindo lançamento...",
+          label: undoLabel,
           cardEl,
           onCommit: async () => {
-            await req(`/api/finance/transactions/${txId}?delete_group=${delGroup}`, { method: "DELETE" });
+            await req(`/api/finance/transactions/${txId}?scope=${scope}`, { method: "DELETE" });
             await loadFinance();
             notifyGlobal();
           },

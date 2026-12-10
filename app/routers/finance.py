@@ -4,11 +4,11 @@ import io
 import threading
 import uuid
 from datetime import date
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import inspect, text
+from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import Session, joinedload
 
 from app import models, schemas
@@ -84,6 +84,7 @@ def _ensure_defaults(db: Session) -> None:
 
                 _SCHEMA_CHECKED = True
 
+
 def _set_default_account(db: Session, account_id: int) -> None:
     db.query(models.FinanceAccount).filter(
         models.FinanceAccount.id != account_id
@@ -105,21 +106,21 @@ def _add_months(dt: date, months: int) -> date:
     day = min(dt.day, calendar.monthrange(year, month)[1])
     return date(year, month, day)
 
+
 def _credit_card_first_bill_date(purchase_date: date, acc: models.FinanceAccount) -> date:
     if acc.account_type != "credit_card" or not acc.closing_day:
         return purchase_date
 
     due_day = acc.due_day or purchase_date.day
     if due_day > acc.closing_day:
-        # Ex: Sicredi (fecha 1, vence 15) ou Mercado Pago (fecha 5, vence 11)
         months_ahead = 1 if purchase_date.day >= acc.closing_day else 0
     else:
-        # Ex: Nubank (fecha 27, vence 4) — vencimento é sempre no mês seguinte ao fechamento
         months_ahead = 2 if purchase_date.day >= acc.closing_day else 1
 
     target = _add_months(date(purchase_date.year, purchase_date.month, 1), months_ahead)
     last_day = calendar.monthrange(target.year, target.month)[1]
     return date(target.year, target.month, min(due_day, last_day))
+
 
 def _goal_effect(tx_type: str, status_val: str, amount: float) -> float:
     if status_val != "paid":
@@ -146,6 +147,41 @@ def _tx_query(db: Session):
         joinedload(models.FinanceTransaction.category),
         joinedload(models.FinanceTransaction.goal),
     )
+
+
+def _find_scoped_transactions(
+    db: Session,
+    tx: models.FinanceTransaction,
+    scope: str,
+) -> List[models.FinanceTransaction]:
+    if scope == "single":
+        return [tx]
+
+    if tx.installment_group:
+        query = db.query(models.FinanceTransaction).filter(
+            models.FinanceTransaction.installment_group == tx.installment_group
+        )
+        if scope == "future":
+            if tx.installment_number is not None:
+                query = query.filter(
+                    models.FinanceTransaction.installment_number >= tx.installment_number
+                )
+            else:
+                query = query.filter(models.FinanceTransaction.tx_date >= tx.tx_date)
+        return query.order_by(models.FinanceTransaction.tx_date.asc()).all()
+
+    if tx.is_fixed:
+        query = db.query(models.FinanceTransaction).filter(
+            models.FinanceTransaction.is_fixed.is_(True),
+            func.lower(models.FinanceTransaction.description) == tx.description.strip().lower(),
+            models.FinanceTransaction.tx_type == tx.tx_type,
+            models.FinanceTransaction.account_id == tx.account_id,
+        )
+        if scope == "future":
+            query = query.filter(models.FinanceTransaction.tx_date >= tx.tx_date)
+        return query.order_by(models.FinanceTransaction.tx_date.asc()).all()
+
+    return [tx]
 
 
 def _compute_account_tx_delta(
@@ -524,9 +560,7 @@ def create_transaction(
     else:
         amounts = [round(payload.amount, 2)] * total_inst
 
-    created_ids: List[int] = []
-    for idx in range(total_inst):
-        base_date = payload.tx_date
+    base_date = payload.tx_date
     tx_notes = payload.notes
     if acc.account_type == "credit_card" and payload.tx_type == "expense" and acc.closing_day:
         base_date = _credit_card_first_bill_date(payload.tx_date, acc)
@@ -614,6 +648,7 @@ def list_transactions(
 def update_transaction(
     tx_id: int,
     payload: schemas.FinanceTransactionUpdate,
+    scope: Literal["single", "future", "all"] = "single",
     db: Session = Depends(get_db),
 ):
     _ensure_defaults(db)
@@ -621,42 +656,69 @@ def update_transaction(
     if not tx:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado.")
 
-    old_goal_id = tx.goal_id
-    old_effect = _goal_effect(tx.tx_type, tx.status, tx.amount)
+    targets = _find_scoped_transactions(db, tx, scope)
+    data = payload.model_dump(exclude_unset=True)
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        setattr(tx, field, value)
+    old_tx_date = tx.tx_date
+    old_tx_status = tx.status
+    new_tx_date = data.get("tx_date", old_tx_date)
+    date_changed = "tx_date" in data and new_tx_date != old_tx_date
+    month_shift = (
+        (new_tx_date.year - old_tx_date.year) * 12 + (new_tx_date.month - old_tx_date.month)
+        if date_changed
+        else 0
+    )
+    status_changed = "status" in data and data["status"] != old_tx_status
 
-    new_effect = _goal_effect(tx.tx_type, tx.status, tx.amount)
-    if old_goal_id != tx.goal_id:
-        _adjust_goal(db, old_goal_id, -old_effect)
-        _adjust_goal(db, tx.goal_id, new_effect)
-    elif new_effect != old_effect:
-        _adjust_goal(db, tx.goal_id, new_effect - old_effect)
+    for item in targets:
+        old_goal_id = item.goal_id
+        old_effect = _goal_effect(item.tx_type, item.status, item.amount)
+
+        for field, value in data.items():
+            if field == "tx_date":
+                if item.id == tx.id:
+                    item.tx_date = new_tx_date
+                elif date_changed:
+                    shifted = _add_months(item.tx_date, month_shift)
+                    last_day = calendar.monthrange(shifted.year, shifted.month)[1]
+                    item.tx_date = date(shifted.year, shifted.month, min(new_tx_date.day, last_day))
+            elif field == "status":
+                if item.id == tx.id or status_changed:
+                    item.status = value
+            elif field == "is_fixed" and item.installment_group:
+                item.is_fixed = False
+            else:
+                setattr(item, field, value)
+
+        new_effect = _goal_effect(item.tx_type, item.status, item.amount)
+        if old_goal_id != item.goal_id:
+            _adjust_goal(db, old_goal_id, -old_effect)
+            _adjust_goal(db, item.goal_id, new_effect)
+        elif new_effect != old_effect:
+            _adjust_goal(db, item.goal_id, new_effect - old_effect)
 
     db.commit()
     return _tx_query(db).filter(models.FinanceTransaction.id == tx_id).first()
 
 
 @router.delete("/transactions/{tx_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_transaction(tx_id: int, delete_group: bool = False, db: Session = Depends(get_db)):
+def delete_transaction(
+    tx_id: int,
+    scope: Literal["single", "future", "all"] = "single",
+    delete_group: bool = False,
+    db: Session = Depends(get_db),
+):
     _ensure_defaults(db)
     tx = db.query(models.FinanceTransaction).filter(models.FinanceTransaction.id == tx_id).first()
     if not tx:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado.")
 
-    if delete_group and tx.installment_group:
-        items = (
-            db.query(models.FinanceTransaction)
-            .filter(models.FinanceTransaction.installment_group == tx.installment_group)
-            .all()
-        )
-        for item in items:
-            _adjust_goal(db, item.goal_id, -_goal_effect(item.tx_type, item.status, item.amount))
-            db.delete(item)
-    else:
-        _adjust_goal(db, tx.goal_id, -_goal_effect(tx.tx_type, tx.status, tx.amount))
-        db.delete(tx)
+    effective_scope = "all" if (delete_group and scope == "single") else scope
+    targets = _find_scoped_transactions(db, tx, effective_scope)
+
+    for item in targets:
+        _adjust_goal(db, item.goal_id, -_goal_effect(item.tx_type, item.status, item.amount))
+        db.delete(item)
 
     db.commit()
 
