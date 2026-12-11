@@ -1,4 +1,5 @@
 import base64
+import os
 import re
 import uuid
 from datetime import date, timedelta
@@ -15,10 +16,10 @@ from app.database import get_db
 router = APIRouter(prefix="/api/selfcare", tags=["Self-Care"])
 
 SKIN_UPLOADS_DIR = Path("uploads/skin")
-SKIN_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 PERIOD_FLOW_LEVELS = {"light", "moderate", "heavy"}
 
 _PRODUCT_SCHEMA_CHECKED = False
+_SKIN_SCHEMA_CHECKED = False
 
 DEFAULT_SKIN_ROUTINE = [
     {
@@ -74,6 +75,29 @@ DEFAULT_SKIN_ROUTINE = [
         "notes": "Obrigatório todos os dias pela manhã.",
     },
 ]
+
+
+def _can_write_local_uploads() -> bool:
+    if os.getenv("VERCEL"):
+        return False
+    try:
+        SKIN_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def _ensure_skin_schema(db: Session) -> None:
+    global _SKIN_SCHEMA_CHECKED
+    if _SKIN_SCHEMA_CHECKED:
+        return
+    engine = db.get_bind()
+    if engine.dialect.name == "postgresql":
+        inspector = inspect(engine)
+        if "skin_entries" in inspector.get_table_names():
+            db.execute(text("ALTER TABLE skin_entries ALTER COLUMN photo_path TYPE TEXT"))
+            db.commit()
+    _SKIN_SCHEMA_CHECKED = True
 
 
 def _ensure_product_schema(db: Session) -> None:
@@ -169,10 +193,14 @@ def _save_base64_photo(data_url: str) -> str:
     if len(raw) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="A imagem deve ter no máximo 5 MB.")
 
-    filename = f"skin_{date.today().isoformat()}_{uuid.uuid4().hex[:8]}.{ext}"
-    filepath = SKIN_UPLOADS_DIR / filename
-    filepath.write_bytes(raw)
-    return f"/uploads/skin/{filename}"
+    if _can_write_local_uploads():
+        filename = f"skin_{date.today().isoformat()}_{uuid.uuid4().hex[:8]}.{ext}"
+        filepath = SKIN_UPLOADS_DIR / filename
+        filepath.write_bytes(raw)
+        return f"/uploads/skin/{filename}"
+
+    # Em ambiente serverless (Vercel), persiste direto no banco via data URL
+    return data_url
 
 
 def _detect_periods(cycle_logs: List[models.CycleDayLog]) -> List[Tuple[date, date]]:
@@ -397,7 +425,6 @@ def toggle_product_usage(
         used = True
     db.commit()
 
-    # Sincroniza automaticamente o Check-in da Pele no DailyContext ao usar/desmarcar produtos
     if payload.slot in ("morning", "night"):
         routine = get_daily_skin_routine(target_date=payload.usage_date, db=db)
         am_used = [x["name"] for x in routine["morning"] if x["used"]]
@@ -478,6 +505,7 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     status_code=status.HTTP_201_CREATED,
 )
 def create_skin_entry(payload: schemas.SkinEntryCreate, db: Session = Depends(get_db)):
+    _ensure_skin_schema(db)
     photo_path = None
     if payload.photo_data_url:
         photo_path = _save_base64_photo(payload.photo_data_url)
@@ -549,10 +577,13 @@ def delete_skin_entry(entry_id: int, db: Session = Depends(get_db)):
     entry = db.query(models.SkinEntry).filter(models.SkinEntry.id == entry_id).first()
     if not entry:
         raise HTTPException(status_code=404, detail="Registro de pele não encontrado.")
-    if entry.photo_path:
-        local_file = Path(entry.photo_path.lstrip("/"))
-        if local_file.exists():
-            local_file.unlink(missing_ok=True)
+    if entry.photo_path and entry.photo_path.startswith("/uploads/"):
+        try:
+            local_file = Path(entry.photo_path.lstrip("/"))
+            if local_file.exists():
+                local_file.unlink(missing_ok=True)
+        except OSError:
+            pass
     db.delete(entry)
     db.commit()
 

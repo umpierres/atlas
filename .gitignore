@@ -1,0 +1,38 @@
+# Segredos e variáveis de ambiente
+.env
+.env.*
+*.pem
+*.key
+
+# Banco de dados local (SQLite)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Uploads locais
+uploads/
+
+# Scripts locais com dados pessoais
+seed_*.py
+
+# Python e ambientes virtuais
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+venv/
+.venv/
+env/
+
+# Vercel
+.vercel/
+
+# Editores e sistema operacional
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
