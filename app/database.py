@@ -1,5 +1,8 @@
 import os
+import ssl
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -12,24 +15,58 @@ if env_path.exists():
             key, val = line.split("=", 1)
             os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./atlas.db")
-
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
-
-IS_SQLITE = DATABASE_URL.startswith("sqlite")
+RAW_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./atlas.db").strip()
 IS_VERCEL = bool(os.getenv("VERCEL"))
 
-if IS_SQLITE:
-    connect_args = {"check_same_thread": False}
-    engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
-else:
-    connect_args = {"sslmode": "require"}
-    if IS_VERCEL:
-        engine = create_engine(DATABASE_URL, connect_args=connect_args, poolclass=NullPool)
-    else:
-        engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
+def _build_engine():
+    url = RAW_DATABASE_URL
+    if url.startswith("sqlite"):
+        return create_engine(
+            url,
+            connect_args={"check_same_thread": False},
+            pool_pre_ping=True,
+        )
+
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://") :]
+
+    parts = urlsplit(url)
+    filtered_qs = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if k.lower() not in {"pgbouncer", "connection_limit", "pool_timeout"}
+    ]
+    clean_url = urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, urlencode(filtered_qs), parts.fragment)
+    )
+
+    driver = None
+    for mod_name, drv_name in (("psycopg", "psycopg"), ("pg8000", "pg8000"), ("psycopg2", "psycopg2")):
+        try:
+            __import__(mod_name)
+            driver = drv_name
+            break
+        except ImportError:
+            continue
+
+    if driver and clean_url.startswith("postgresql://"):
+        clean_url = f"postgresql+{driver}://" + clean_url[len("postgresql://") :]
+
+    if driver == "pg8000":
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl.CERT_NONE
+        connect_args = {"ssl_context": ssl_ctx}
+    else:
+        connect_args = {"sslmode": "require"}
+
+    if IS_VERCEL:
+        return create_engine(clean_url, connect_args=connect_args, poolclass=NullPool)
+    return create_engine(clean_url, connect_args=connect_args, pool_pre_ping=True)
+
+
+engine = _build_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
