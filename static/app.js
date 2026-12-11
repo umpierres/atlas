@@ -91,8 +91,6 @@ const state = {
   cycleSummary: null,
   hairLogs: [],
   insights: null,
-  subjects: [],
-  sessions: [],
   notes: [],
   pendingFinance: [],
   financeAccounts: [],
@@ -296,8 +294,6 @@ async function refreshAll() {
     ["cycleSummary", apiFetch("/api/selfcare/cycle/summary")],
     ["hairLogs", apiFetch("/api/selfcare/hair")],
     ["insights", apiFetch("/api/selfcare/insights")],
-    ["subjects", apiFetch("/api/subjects")],
-    ["sessions", apiFetch("/api/sessions")],
     ["notes", apiFetch("/api/notes")],
     ["pendingFinance", apiFetch("/api/finance/transactions?status_filter=pending")],
     ["financeAccounts", apiFetch("/api/finance/accounts")],
@@ -326,7 +322,6 @@ async function refreshAll() {
   renderSkinView();
   renderCycleView();
   renderHairView();
-  renderStudiesView();
 }
 
 window.addEventListener("atlas:data-changed", refreshAll);
@@ -1425,67 +1420,6 @@ function renderCycleView() {
       : `<p class="muted small">Nenhum período registrado ainda.</p>`;
 }
 
-// ==================== 6. ESTUDOS ====================
-
-function renderStudiesView() {
-  const subjectsEl = document.getElementById("subjects-list");
-  const weekStart = shiftDate(todayIso, -6);
-
-  subjectsEl.innerHTML = state.subjects.length
-    ? state.subjects
-        .map((subj) => {
-          const subs = state.sessions.filter((s) => s.subject_id === subj.id);
-          const total = subs.reduce((a, s) => a + s.duration_minutes, 0);
-          const week = subs.filter((s) => s.study_date >= weekStart).reduce((a, s) => a + s.duration_minutes, 0);
-          const pct = subj.target_minutes_per_week ? Math.min(100, Math.round((week / subj.target_minutes_per_week) * 100)) : 0;
-          return `
-            <div class="item-card column">
-              <div class="item-top">
-                <strong>${escapeHtml(subj.name)}</strong>
-                <button class="btn-delete" data-delete-subject="${subj.id}">Excluir</button>
-              </div>
-              <div class="muted small">Semana: ${week} min ${subj.target_minutes_per_week ? `/ ${subj.target_minutes_per_week} min (${pct}%)` : ""} · Total: ${total} min</div>
-              ${subj.target_minutes_per_week ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ""}
-            </div>
-          `;
-        })
-        .join("")
-    : `<p class="muted small">Cadastre sua primeira matéria abaixo.</p>`;
-
-  const sel = document.getElementById("session-subject");
-  const fil = document.getElementById("filter-subject");
-  const prev = fil.value;
-  sel.innerHTML = state.subjects.length
-    ? state.subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")
-    : `<option value="">Cadastre uma matéria primeiro</option>`;
-  fil.innerHTML = `<option value="">Todas as matérias</option>` + state.subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
-  fil.value = prev;
-
-  renderSessionsList();
-}
-
-function renderSessionsList() {
-  const filterId = document.getElementById("filter-subject").value;
-  const list = filterId ? state.sessions.filter((s) => String(s.subject_id) === filterId) : state.sessions;
-  document.getElementById("sessions-list").innerHTML = list.length
-    ? list
-        .map(
-          (s) => `
-          <div class="item-card">
-            <div>
-              <strong>${escapeHtml(s.subject_name)}</strong>
-              <span class="pill pill-violet" style="margin-left:6px;">${s.duration_minutes} min</span>
-              <span class="muted small" style="margin-left:6px;">${formatDateBR(s.study_date)}</span>
-              <div class="small">${escapeHtml(s.topic_studied)}</div>
-            </div>
-            <button class="btn-delete" data-delete-session="${s.id}">Excluir</button>
-          </div>
-        `
-        )
-        .join("")
-    : `<p class="muted small">Nenhuma sessão registrada.</p>`;
-}
-
 // ==================== AUTO-SAVE CHECK-IN DA PELE ====================
 
 async function saveSkinCheckinAuto(silent = false) {
@@ -1628,7 +1562,6 @@ document.getElementById("skin-prod-filter-slot").addEventListener("change", () =
 document.getElementById("skin-prod-filter-status").addEventListener("change", () => renderProductsShelf("skin"));
 document.getElementById("hair-filter-type").addEventListener("change", renderHairLogsList);
 document.getElementById("hair-prod-filter-status").addEventListener("change", () => renderProductsShelf("hair"));
-document.getElementById("filter-subject").addEventListener("change", renderSessionsList);
 
 // Navegação de meses e datas
 document.getElementById("hub-prev-month").addEventListener("click", () => {
@@ -1881,8 +1814,6 @@ document.addEventListener("click", async (e) => {
     ["deleteSkin", "/api/selfcare/skin/", "Excluindo registro de pele...", null, false],
     ["deleteHair", "/api/selfcare/hair/", "Excluindo cuidado capilar...", null, false],
     ["deleteProduct", "/api/selfcare/products/", "Excluindo produto...", null, false],
-    ["deleteSubject", "/api/subjects/", "Excluir matéria?", "Todas as sessões vinculadas também serão removidas.", true],
-    ["deleteSession", "/api/sessions/", "Excluindo sessão de estudo...", null, false],
   ];
   for (const [key, url, titleOrLabel, msg, askConfirm] of deletes) {
     if (e.target.dataset[key]) {
@@ -2144,51 +2075,6 @@ document.getElementById("cycle-range-form").addEventListener("submit", async (e)
   }
 });
 
-document.getElementById("subject-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    await apiFetch("/api/subjects", {
-      method: "POST",
-      body: {
-        name: document.getElementById("subject-name").value.trim(),
-        description: document.getElementById("subject-description").value.trim() || null,
-        target_minutes_per_week: Number(document.getElementById("subject-target").value) || 0,
-      },
-    });
-    e.target.reset();
-    document.getElementById("subject-target").value = 180;
-    await refreshAll();
-    showToast("Matéria cadastrada!", "success");
-  } catch (err) {
-    showToast(err.message, "danger");
-  }
-});
-
-document.getElementById("session-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const subject_id = Number(document.getElementById("session-subject").value);
-  if (!subject_id) { showToast("Cadastre uma matéria primeiro.", "warning"); return; }
-  try {
-    await apiFetch("/api/sessions", {
-      method: "POST",
-      body: {
-        subject_id,
-        study_date: document.getElementById("session-date").value,
-        duration_minutes: Number(document.getElementById("session-duration").value),
-        topic_studied: document.getElementById("session-topic").value.trim(),
-        notes: document.getElementById("session-notes").value.trim() || null,
-      },
-    });
-    document.getElementById("session-topic").value = "";
-    document.getElementById("session-notes").value = "";
-    await refreshAll();
-    showToast("Sessão registrada!", "success");
-  } catch (err) {
-    showToast(err.message, "danger");
-  }
-});
-
 // ==================== INICIALIZAÇÃO ====================
 
-document.getElementById("session-date").value = todayIso;
 refreshAll();

@@ -31,15 +31,18 @@ hair_log_products = Table(
 )
 
 
-# ==================== STUDY MANAGER (mantido) ====================
+# ==================== STUDY MANAGER ====================
 
 class Subject(Base):
     __tablename__ = "subjects"
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), unique=True, nullable=False)
+    area = Column(String(80), default="Geral", nullable=False)
     description = Column(String(300), nullable=True)
+    color = Column(String(20), default="violet", nullable=False)
     target_minutes_per_week = Column(Integer, default=0, nullable=False)
+    is_pinned = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
 
     sessions = relationship(
@@ -47,6 +50,71 @@ class Subject(Base):
         back_populates="subject",
         cascade="all, delete-orphan",
     )
+    topics = relationship(
+        "StudyTopic",
+        back_populates="subject",
+        cascade="all, delete-orphan",
+        order_by="StudyTopic.order_index.asc(), StudyTopic.id.asc()",
+    )
+    study_notes = relationship(
+        "StudyNote",
+        back_populates="subject",
+        cascade="all, delete-orphan",
+        order_by="StudyNote.is_pinned.desc(), StudyNote.updated_at.desc()",
+    )
+    resources = relationship(
+        "StudyResource",
+        back_populates="subject",
+        cascade="all, delete-orphan",
+        order_by="StudyResource.id.desc()",
+    )
+
+
+class StudyTopic(Base):
+    __tablename__ = "study_topics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    module_name = Column(String(100), nullable=True)  # Sub-área / módulo dentro da matéria
+    status = Column(String(30), default="a_estudar", nullable=False)  # a_estudar, estudando, revisar, dominado
+    priority = Column(String(20), default="media", nullable=False)    # baixa, media, alta
+    notes = Column(Text, nullable=True)
+    order_index = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    subject = relationship("Subject", back_populates="topics")
+
+
+class StudyNote(Base):
+    __tablename__ = "study_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(180), nullable=False)
+    category = Column(String(80), default="Conceito", nullable=False)
+    content = Column(Text, default="", nullable=False)
+    is_pinned = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    subject = relationship("Subject", back_populates="study_notes")
+
+
+class StudyResource(Base):
+    __tablename__ = "study_resources"
+
+    id = Column(Integer, primary_key=True, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(180), nullable=False)
+    resource_type = Column(String(40), default="Link", nullable=False)  # Curso, Livro, Vídeo, Documentação, Artigo, Exercícios, Link
+    url = Column(String(500), nullable=True)
+    status = Column(String(20), default="ativo", nullable=False)  # fila, ativo, concluido
+    notes = Column(String(300), nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    subject = relationship("Subject", back_populates="resources")
 
 
 class StudySession(Base):
@@ -54,9 +122,11 @@ class StudySession(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
+    topic_id = Column(Integer, ForeignKey("study_topics.id", ondelete="SET NULL"), nullable=True)
     study_date = Column(Date, default=date.today, nullable=False)
     duration_minutes = Column(Integer, nullable=False)
     topic_studied = Column(String(200), nullable=False)
+    mode = Column(String(20), default="manual", nullable=False)  # manual, timer, stopwatch
     notes = Column(Text, nullable=True)
 
     subject = relationship("Subject", back_populates="sessions")
@@ -558,6 +628,12 @@ class Person(Base):
         back_populates="person",
         cascade="all, delete-orphan",
     )
+    debts = relationship(
+        "PersonDebt",
+        back_populates="person",
+        cascade="all, delete-orphan",
+        order_by="PersonDebt.debt_date.desc(), PersonDebt.id.desc()",
+    )
 
 
 class PersonPreference(Base):
@@ -630,6 +706,25 @@ class PersonLink(Base):
     created_at = Column(DateTime, default=datetime.now, nullable=False)
 
     person = relationship("Person", back_populates="links")
+
+
+class PersonDebt(Base):
+    __tablename__ = "person_debts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    person_id = Column(Integer, ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True)
+    direction = Column(String(20), default="owes_me", nullable=False)  # "owes_me" (Me deve) ou "i_owe" (Eu devo)
+    description = Column(String(200), nullable=False)
+    amount = Column(Float, nullable=False)
+    debt_date = Column(Date, default=date.today, nullable=False, index=True)
+    due_date = Column(Date, nullable=True, index=True)
+    status = Column(String(20), default="open", nullable=False, index=True)  # "open", "settled"
+    settled_date = Column(Date, nullable=True)
+    finance_tx_id = Column(Integer, nullable=True, index=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    person = relationship("Person", back_populates="debts")
 
 
 # ==================== ACADEMIA ====================

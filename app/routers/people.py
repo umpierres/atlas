@@ -1,8 +1,10 @@
 import calendar
-from datetime import date
-from typing import List, Optional
+import threading
+from datetime import date, datetime
+from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session, joinedload
 
@@ -11,6 +13,7 @@ from app.database import get_db
 
 router = APIRouter(prefix="/api/people", tags=["People"])
 
+_SCHEMA_LOCK = threading.Lock()
 _PEOPLE_SCHEMA_CHECKED = False
 
 NEW_PEOPLE_COLUMNS = [
@@ -58,18 +61,123 @@ def _ensure_people_schema(db: Session) -> None:
     if _PEOPLE_SCHEMA_CHECKED:
         return
 
-    inspector = inspect(db.bind)
-    if "people" in inspector.get_table_names():
-        existing = {c["name"] for c in inspector.get_columns("people")}
-        added = False
-        for col_name, col_type in NEW_PEOPLE_COLUMNS:
-            if col_name not in existing:
-                db.execute(text(f"ALTER TABLE people ADD COLUMN {col_name} {col_type}"))
-                added = True
-        if added:
-            db.commit()
+    with _SCHEMA_LOCK:
+        if _PEOPLE_SCHEMA_CHECKED:
+            return
+        engine = db.get_bind()
+        inspector = inspect(engine)
+        if "people" in inspector.get_table_names():
+            existing = {c["name"] for c in inspector.get_columns("people")}
+            added = False
+            for col_name, col_type in NEW_PEOPLE_COLUMNS:
+                if col_name not in existing:
+                    db.execute(text(f"ALTER TABLE people ADD COLUMN {col_name} {col_type}"))
+                    added = True
+            if added:
+                db.commit()
 
-    _PEOPLE_SCHEMA_CHECKED = True
+        models.PersonDebt.__table__.create(bind=engine, checkfirst=True)
+        _PEOPLE_SCHEMA_CHECKED = True
+
+
+# ==================== SCHEMAS DE ACERTOS / DÍVIDAS ====================
+
+class PersonDebtCreate(BaseModel):
+    direction: Literal["owes_me", "i_owe"] = "owes_me"
+    description: str = Field(..., min_length=1, max_length=200)
+    amount: float = Field(..., gt=0)
+    debt_date: date = Field(default_factory=date.today)
+    due_date: Optional[date] = None
+    notes: Optional[str] = None
+    sync_to_finance: bool = True
+    account_id: Optional[int] = None
+    category_id: Optional[int] = None
+    payment_method: str = "pix"
+
+
+class PersonDebtUpdate(BaseModel):
+    direction: Optional[Literal["owes_me", "i_owe"]] = None
+    description: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    amount: Optional[float] = Field(default=None, gt=0)
+    debt_date: Optional[date] = None
+    due_date: Optional[date] = None
+    notes: Optional[str] = None
+    sync_to_finance: Optional[bool] = None
+    account_id: Optional[int] = None
+    category_id: Optional[int] = None
+    payment_method: Optional[str] = None
+
+
+class PersonDebtSettleRequest(BaseModel):
+    settled_date: date = Field(default_factory=date.today)
+    sync_to_finance: bool = True
+    account_id: Optional[int] = None
+    category_id: Optional[int] = None
+    payment_method: str = "pix"
+
+
+class PersonDebtResponse(BaseModel):
+    id: int
+    person_id: int
+    person_name: str
+    direction: str
+    description: str
+    amount: float
+    debt_date: date
+    due_date: Optional[date] = None
+    status: str
+    settled_date: Optional[date] = None
+    finance_tx_id: Optional[int] = None
+    account_id: Optional[int] = None
+    account_name: Optional[str] = None
+    category_id: Optional[int] = None
+    payment_method: Optional[str] = None
+    finance_status: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: datetime
+
+
+class PeopleDebtsSummaryResponse(BaseModel):
+    total_to_receive: float
+    total_to_pay: float
+    net_balance: float
+    open_count: int
+    debts: List[PersonDebtResponse]
+
+
+def _debt_tx_description(person: models.Person, direction: str, description: str) -> str:
+    label = person.nickname or person.name
+    prefix = "A receber" if direction == "owes_me" else "Pagar"
+    return f"{prefix} ({label}): {description.strip()}"[:200]
+
+
+def _serialize_debt(
+    debt: models.PersonDebt,
+    person_map: Dict[int, models.Person],
+    tx_map: Dict[int, models.FinanceTransaction],
+) -> PersonDebtResponse:
+    person = person_map.get(debt.person_id)
+    tx = tx_map.get(debt.finance_tx_id) if debt.finance_tx_id else None
+    return PersonDebtResponse(
+        id=debt.id,
+        person_id=debt.person_id,
+        person_name=(person.nickname or person.name) if person else "Pessoa",
+        direction=debt.direction,
+        description=debt.description,
+        amount=round(debt.amount, 2),
+        debt_date=debt.debt_date,
+        due_date=debt.due_date,
+        status=debt.status,
+        settled_date=debt.settled_date,
+        finance_tx_id=debt.finance_tx_id,
+        account_id=tx.account_id if tx else None,
+        account_name=tx.account_name if tx else None,
+        category_id=tx.category_id if tx else None,
+        payment_method=tx.payment_method if tx else None,
+        finance_status=tx.status if tx else None,
+        notes=debt.notes,
+        created_at=debt.created_at,
+    )
 
 
 def _safe_date(year: int, month: int, day: int) -> date:
@@ -264,6 +372,366 @@ def get_people_summary(
         upcoming_events=upcoming,
         people=[_serialize_person(p, today) for p in filtered],
     )
+
+
+# ==================== ACERTOS / DÍVIDAS (INTEGRADO AO FINANCEIRO) ====================
+
+@router.get("/debts/summary", response_model=PeopleDebtsSummaryResponse)
+def get_people_debts_summary(
+    person_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    _ensure_people_schema(db)
+    query = db.query(models.PersonDebt)
+    if person_id:
+        query = query.filter(models.PersonDebt.person_id == person_id)
+    debts = query.order_by(
+        models.PersonDebt.status.asc(),
+        models.PersonDebt.debt_date.desc(),
+        models.PersonDebt.id.desc(),
+    ).all()
+
+    people = db.query(models.Person).all()
+    person_map = {p.id: p for p in people}
+
+    tx_ids = [d.finance_tx_id for d in debts if d.finance_tx_id]
+    tx_map: Dict[int, models.FinanceTransaction] = {}
+    if tx_ids:
+        txs = (
+            db.query(models.FinanceTransaction)
+            .options(joinedload(models.FinanceTransaction.account))
+            .filter(models.FinanceTransaction.id.in_(tx_ids))
+            .all()
+        )
+        tx_map = {t.id: t for t in txs}
+
+    # Sincroniza status caso o usuário tenha dado baixa ou apagado o lançamento direto no Financeiro
+    dirty = False
+    for d in debts:
+        if not d.finance_tx_id:
+            continue
+        tx = tx_map.get(d.finance_tx_id)
+        if tx is None:
+            d.finance_tx_id = None
+            dirty = True
+        elif d.status == "open" and tx.status == "paid":
+            d.status = "settled"
+            d.settled_date = tx.tx_date
+            dirty = True
+        elif d.status == "settled" and tx.status == "pending":
+            d.status = "open"
+            d.settled_date = None
+            dirty = True
+    if dirty:
+        db.commit()
+
+    open_debts = [d for d in debts if d.status == "open"]
+    to_receive = round(sum(d.amount for d in open_debts if d.direction == "owes_me"), 2)
+    to_pay = round(sum(d.amount for d in open_debts if d.direction == "i_owe"), 2)
+
+    return PeopleDebtsSummaryResponse(
+        total_to_receive=to_receive,
+        total_to_pay=to_pay,
+        net_balance=round(to_receive - to_pay, 2),
+        open_count=len(open_debts),
+        debts=[_serialize_debt(d, person_map, tx_map) for d in debts],
+    )
+
+
+@router.post(
+    "/{person_id}/debts",
+    response_model=PersonDebtResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_person_debt(
+    person_id: int,
+    payload: PersonDebtCreate,
+    db: Session = Depends(get_db),
+):
+    _ensure_people_schema(db)
+    person = db.query(models.Person).filter(models.Person.id == person_id).first()
+    if not person:
+        raise HTTPException(status_code=404, detail="Pessoa não encontrada.")
+
+    finance_tx_id: Optional[int] = None
+    tx_map: Dict[int, models.FinanceTransaction] = {}
+
+    if payload.sync_to_finance:
+        if not payload.account_id:
+            raise HTTPException(status_code=400, detail="Selecione uma conta do Financeiro para vincular.")
+        acc = (
+            db.query(models.FinanceAccount)
+            .filter(models.FinanceAccount.id == payload.account_id)
+            .first()
+        )
+        if not acc:
+            raise HTTPException(status_code=404, detail="Conta do Financeiro não encontrada.")
+
+        tx = models.FinanceTransaction(
+            description=_debt_tx_description(person, payload.direction, payload.description),
+            tx_type="income" if payload.direction == "owes_me" else "expense",
+            amount=round(payload.amount, 2),
+            tx_date=payload.due_date or payload.debt_date,
+            payment_method=payload.payment_method or "pix",
+            status="pending",
+            is_fixed=False,
+            affects_balance=True,
+            account_id=acc.id,
+            category_id=payload.category_id,
+            notes=payload.notes,
+        )
+        db.add(tx)
+        db.flush()
+        finance_tx_id = tx.id
+        tx_map[tx.id] = tx
+
+    debt = models.PersonDebt(
+        person_id=person_id,
+        direction=payload.direction,
+        description=payload.description.strip(),
+        amount=round(payload.amount, 2),
+        debt_date=payload.debt_date,
+        due_date=payload.due_date,
+        status="open",
+        finance_tx_id=finance_tx_id,
+        notes=payload.notes,
+        created_at=datetime.now(),
+    )
+    db.add(debt)
+    db.commit()
+    db.refresh(debt)
+
+    if finance_tx_id:
+        tx_loaded = (
+            db.query(models.FinanceTransaction)
+            .options(joinedload(models.FinanceTransaction.account))
+            .filter(models.FinanceTransaction.id == finance_tx_id)
+            .first()
+        )
+        if tx_loaded:
+            tx_map[finance_tx_id] = tx_loaded
+
+    return _serialize_debt(debt, {person.id: person}, tx_map)
+
+
+@router.patch("/debts/{debt_id}", response_model=PersonDebtResponse)
+def update_person_debt(
+    debt_id: int,
+    payload: PersonDebtUpdate,
+    db: Session = Depends(get_db),
+):
+    _ensure_people_schema(db)
+    debt = db.query(models.PersonDebt).filter(models.PersonDebt.id == debt_id).first()
+    if not debt:
+        raise HTTPException(status_code=404, detail="Acerto não encontrado.")
+
+    person = db.query(models.Person).filter(models.Person.id == debt.person_id).first()
+    data = payload.model_dump(exclude_unset=True)
+
+    sync_flag = data.pop("sync_to_finance", None)
+    acc_id = data.pop("account_id", None)
+    cat_id = data.pop("category_id", None)
+    pay_method = data.pop("payment_method", None)
+
+    for field, value in data.items():
+        if field == "description" and value is not None:
+            setattr(debt, field, value.strip())
+        elif field == "amount" and value is not None:
+            setattr(debt, field, round(value, 2))
+        else:
+            setattr(debt, field, value)
+
+    tx = (
+        db.query(models.FinanceTransaction)
+        .options(joinedload(models.FinanceTransaction.account))
+        .filter(models.FinanceTransaction.id == debt.finance_tx_id)
+        .first()
+        if debt.finance_tx_id
+        else None
+    )
+
+    if tx:
+        if person:
+            tx.description = _debt_tx_description(person, debt.direction, debt.description)
+        tx.tx_type = "income" if debt.direction == "owes_me" else "expense"
+        tx.amount = debt.amount
+        if debt.status == "open":
+            tx.tx_date = debt.due_date or debt.debt_date
+        if acc_id is not None:
+            tx.account_id = acc_id
+        if "category_id" in payload.model_fields_set:
+            tx.category_id = cat_id
+        if pay_method:
+            tx.payment_method = pay_method
+        if "notes" in data:
+            tx.notes = debt.notes
+    elif sync_flag is True:
+        if not acc_id:
+            raise HTTPException(status_code=400, detail="Selecione uma conta do Financeiro para vincular.")
+        acc = db.query(models.FinanceAccount).filter(models.FinanceAccount.id == acc_id).first()
+        if not acc:
+            raise HTTPException(status_code=404, detail="Conta do Financeiro não encontrada.")
+        tx = models.FinanceTransaction(
+            description=_debt_tx_description(person, debt.direction, debt.description) if person else debt.description,
+            tx_type="income" if debt.direction == "owes_me" else "expense",
+            amount=debt.amount,
+            tx_date=(debt.settled_date if debt.status == "settled" else (debt.due_date or debt.debt_date)),
+            payment_method=pay_method or "pix",
+            status="paid" if debt.status == "settled" else "pending",
+            is_fixed=False,
+            affects_balance=True,
+            account_id=acc.id,
+            category_id=cat_id,
+            notes=debt.notes,
+        )
+        db.add(tx)
+        db.flush()
+        debt.finance_tx_id = tx.id
+
+    db.commit()
+    db.refresh(debt)
+
+    tx_map: Dict[int, models.FinanceTransaction] = {}
+    if debt.finance_tx_id:
+        tx_loaded = (
+            db.query(models.FinanceTransaction)
+            .options(joinedload(models.FinanceTransaction.account))
+            .filter(models.FinanceTransaction.id == debt.finance_tx_id)
+            .first()
+        )
+        if tx_loaded:
+            tx_map[debt.finance_tx_id] = tx_loaded
+
+    return _serialize_debt(debt, {person.id: person} if person else {}, tx_map)
+
+
+@router.post("/debts/{debt_id}/settle", response_model=PersonDebtResponse)
+def settle_person_debt(
+    debt_id: int,
+    payload: PersonDebtSettleRequest,
+    db: Session = Depends(get_db),
+):
+    _ensure_people_schema(db)
+    debt = db.query(models.PersonDebt).filter(models.PersonDebt.id == debt_id).first()
+    if not debt:
+        raise HTTPException(status_code=404, detail="Acerto não encontrado.")
+
+    person = db.query(models.Person).filter(models.Person.id == debt.person_id).first()
+    debt.status = "settled"
+    debt.settled_date = payload.settled_date
+
+    tx = (
+        db.query(models.FinanceTransaction)
+        .filter(models.FinanceTransaction.id == debt.finance_tx_id)
+        .first()
+        if debt.finance_tx_id
+        else None
+    )
+
+    if tx:
+        tx.status = "paid"
+        tx.tx_date = payload.settled_date
+        if payload.account_id:
+            tx.account_id = payload.account_id
+        if payload.payment_method:
+            tx.payment_method = payload.payment_method
+        if payload.category_id is not None:
+            tx.category_id = payload.category_id
+    elif payload.sync_to_finance:
+        if not payload.account_id:
+            raise HTTPException(status_code=400, detail="Selecione uma conta do Financeiro para registrar a quitação.")
+        acc = (
+            db.query(models.FinanceAccount)
+            .filter(models.FinanceAccount.id == payload.account_id)
+            .first()
+        )
+        if not acc:
+            raise HTTPException(status_code=404, detail="Conta do Financeiro não encontrada.")
+        tx = models.FinanceTransaction(
+            description=_debt_tx_description(person, debt.direction, debt.description) if person else debt.description,
+            tx_type="income" if debt.direction == "owes_me" else "expense",
+            amount=debt.amount,
+            tx_date=payload.settled_date,
+            payment_method=payload.payment_method or "pix",
+            status="paid",
+            is_fixed=False,
+            affects_balance=True,
+            account_id=acc.id,
+            category_id=payload.category_id,
+            notes=debt.notes,
+        )
+        db.add(tx)
+        db.flush()
+        debt.finance_tx_id = tx.id
+
+    db.commit()
+    db.refresh(debt)
+
+    tx_map: Dict[int, models.FinanceTransaction] = {}
+    if debt.finance_tx_id:
+        tx_loaded = (
+            db.query(models.FinanceTransaction)
+            .options(joinedload(models.FinanceTransaction.account))
+            .filter(models.FinanceTransaction.id == debt.finance_tx_id)
+            .first()
+        )
+        if tx_loaded:
+            tx_map[debt.finance_tx_id] = tx_loaded
+
+    return _serialize_debt(debt, {person.id: person} if person else {}, tx_map)
+
+
+@router.post("/debts/{debt_id}/reopen", response_model=PersonDebtResponse)
+def reopen_person_debt(debt_id: int, db: Session = Depends(get_db)):
+    _ensure_people_schema(db)
+    debt = db.query(models.PersonDebt).filter(models.PersonDebt.id == debt_id).first()
+    if not debt:
+        raise HTTPException(status_code=404, detail="Acerto não encontrado.")
+
+    person = db.query(models.Person).filter(models.Person.id == debt.person_id).first()
+    debt.status = "open"
+    debt.settled_date = None
+
+    tx_map: Dict[int, models.FinanceTransaction] = {}
+    if debt.finance_tx_id:
+        tx = (
+            db.query(models.FinanceTransaction)
+            .options(joinedload(models.FinanceTransaction.account))
+            .filter(models.FinanceTransaction.id == debt.finance_tx_id)
+            .first()
+        )
+        if tx:
+            tx.status = "pending"
+            tx.tx_date = debt.due_date or debt.debt_date
+            tx_map[tx.id] = tx
+
+    db.commit()
+    db.refresh(debt)
+    return _serialize_debt(debt, {person.id: person} if person else {}, tx_map)
+
+
+@router.delete("/debts/{debt_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_person_debt(
+    debt_id: int,
+    delete_finance_tx: bool = False,
+    db: Session = Depends(get_db),
+):
+    _ensure_people_schema(db)
+    debt = db.query(models.PersonDebt).filter(models.PersonDebt.id == debt_id).first()
+    if not debt:
+        raise HTTPException(status_code=404, detail="Acerto não encontrado.")
+
+    if delete_finance_tx and debt.finance_tx_id:
+        tx = (
+            db.query(models.FinanceTransaction)
+            .filter(models.FinanceTransaction.id == debt.finance_tx_id)
+            .first()
+        )
+        if tx:
+            db.delete(tx)
+
+    db.delete(debt)
+    db.commit()
 
 
 # ==================== CRUD PESSOAS ====================

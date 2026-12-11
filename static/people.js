@@ -1,4 +1,7 @@
 (() => {
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
   const SUBCATEGORY_PRESETS = {
     "Comidas": ["Doces", "Salgados", "Bebidas", "Lanches / Fast Food", "Restaurantes", "Frutas / Ingredientes"],
     "Música": ["Músicas", "Artistas / Bandas", "Gêneros", "Álbuns", "Playlists / Shows"],
@@ -21,9 +24,14 @@
 
   const pplState = {
     summary: null,
+    debtsSummary: null,
+    financeAccounts: [],
+    financeCategories: [],
     selectedId: null,
     prefCatFilter: "",
     prefSentFilter: "",
+    debtStatusFilter: "all", // all, open, settled
+    isSelfNotifying: false,
   };
 
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -31,7 +39,7 @@
 
   function fmtDateBR(iso) {
     if (!iso) return "—";
-    const [y, m, d] = iso.split("-");
+    const [y, m, d] = iso.slice(0, 10).split("-");
     return `${d}/${m}/${y}`;
   }
 
@@ -66,7 +74,11 @@
   const closeModal = (id) => document.getElementById(id)?.classList.add("hidden");
 
   function notifyGlobal() {
+    pplState.isSelfNotifying = true;
     window.dispatchEvent(new CustomEvent("atlas:data-changed"));
+    setTimeout(() => {
+      pplState.isSelfNotifying = false;
+    }, 50);
   }
 
   async function req(url, options = {}) {
@@ -80,7 +92,9 @@
       let detail = `Erro ${res.status}`;
       try {
         const err = await res.json();
-        detail = err.detail || detail;
+        detail = Array.isArray(err.detail)
+          ? err.detail.map((x) => x.msg || JSON.stringify(x)).join(" · ")
+          : err.detail || detail;
       } catch (_) {}
       throw new Error(detail);
     }
@@ -90,6 +104,210 @@
 
   function getSelectedPerson() {
     return pplState.summary?.people?.find((p) => p.id === pplState.selectedId) || null;
+  }
+
+  function getDebtsForPerson(personId) {
+    return (pplState.debtsSummary?.debts || []).filter((d) => d.person_id === personId);
+  }
+
+  function getPersonNetDebt(personId) {
+    const open = getDebtsForPerson(personId).filter((d) => d.status === "open");
+    const toReceive = open.filter((d) => d.direction === "owes_me").reduce((a, d) => a + d.amount, 0);
+    const toPay = open.filter((d) => d.direction === "i_owe").reduce((a, d) => a + d.amount, 0);
+    return {
+      toReceive: Math.round(toReceive * 100) / 100,
+      toPay: Math.round(toPay * 100) / 100,
+      net: Math.round((toReceive - toPay) * 100) / 100,
+      openCount: open.length,
+    };
+  }
+
+  function getDefaultAccountId() {
+    const nonCredit = pplState.financeAccounts.filter((a) => a.account_type !== "credit_card");
+    const pool = nonCredit.length ? nonCredit : pplState.financeAccounts;
+    const def = pool.find((a) => a.is_default) || pool[0];
+    return def ? String(def.id) : "";
+  }
+
+  // ==================== INJEÇÃO DO KPI & MODAIS DE ACERTOS ====================
+
+  function ensureDebtKpiAndModals() {
+    const kpiGrid = document.querySelector("#people-view .kpi-grid");
+    if (kpiGrid && !document.getElementById("ppl-kpi-debts-card")) {
+      kpiGrid.classList.remove("kpi-3");
+      const card = document.createElement("div");
+      card.className = "kpi-card";
+      card.id = "ppl-kpi-debts-card";
+      card.innerHTML = `
+        <span class="kpi-label">Acertos / Dívidas</span>
+        <strong class="kpi-value" id="ppl-kpi-debts">R$ 0,00</strong>
+        <span class="kpi-sub" id="ppl-kpi-debts-sub">Nenhum acerto em aberto</span>
+      `;
+      kpiGrid.appendChild(card);
+    }
+
+    document.getElementById("ppl-debt-modals-root")?.remove();
+    const root = document.createElement("div");
+    root.id = "ppl-debt-modals-root";
+    root.innerHTML = `
+      <!-- Modal: Novo / Editar Acerto -->
+      <div id="ppl-debt-modal" class="fin-modal-overlay hidden">
+        <div class="fin-modal-box" style="max-width:520px;">
+          <div class="fin-modal-header">
+            <h2 id="pdebt-modal-title">Novo Acerto / Dívida</h2>
+            <button type="button" class="modal-close-x" data-close-modal="ppl-debt-modal">&times;</button>
+          </div>
+          <form id="ppl-debt-form" class="form-grid">
+            <input type="hidden" id="pdebt-edit-id" value="" />
+            <input type="hidden" id="pdebt-direction" value="owes_me" />
+
+            <div class="segmented" id="pdebt-dir-seg">
+              <button type="button" class="seg-btn active" data-pdebt-dir="owes_me">Me deve (a receber)</button>
+              <button type="button" class="seg-btn" data-pdebt-dir="i_owe">Eu devo (a pagar)</button>
+            </div>
+
+            <div class="row-2">
+              <div>
+                <label for="pdebt-amount">Valor (R$)</label>
+                <input type="number" step="0.01" min="0.01" id="pdebt-amount" placeholder="0,00" required />
+              </div>
+              <div>
+                <label for="pdebt-date">Data do ocorrido</label>
+                <input type="date" id="pdebt-date" required />
+              </div>
+            </div>
+
+            <div>
+              <label for="pdebt-desc">Descrição</label>
+              <input type="text" id="pdebt-desc" placeholder="Ex: Uber, Jantar dividido, Empréstimo, Presente..." required />
+            </div>
+
+            <div>
+              <label for="pdebt-due">Previsão de pagamento (opcional — vai para o Financeiro/Calendário)</label>
+              <input type="date" id="pdebt-due" />
+            </div>
+
+            <label class="toggle-box" id="pdebt-sync-wrap">
+              <input type="checkbox" id="pdebt-sync-fin" checked />
+              <span id="pdebt-sync-label">Lançar no Financeiro como pendente</span>
+            </label>
+
+            <div id="pdebt-fin-fields" class="form-grid" style="gap:10px;">
+              <div class="row-2">
+                <div>
+                  <label for="pdebt-account">Conta no Financeiro</label>
+                  <select id="pdebt-account"></select>
+                </div>
+                <div>
+                  <label for="pdebt-category">Categoria (opcional)</label>
+                  <select id="pdebt-category"></select>
+                </div>
+              </div>
+              <div>
+                <label for="pdebt-method">Forma de Pagamento</label>
+                <select id="pdebt-method">
+                  <option value="pix">Pix</option>
+                  <option value="debit">Débito</option>
+                  <option value="credit">Crédito</option>
+                  <option value="cash">Dinheiro</option>
+                  <option value="boleto">Boleto</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="pdebt-notes">Observações (opcional)</label>
+              <input type="text" id="pdebt-notes" placeholder="Detalhes do combinado..." />
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" data-close-modal="ppl-debt-modal">Cancelar</button>
+              <button type="submit" class="btn-primary" id="pdebt-submit-btn">Salvar Acerto</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal: Quitar Acerto -->
+      <div id="ppl-settle-modal" class="fin-modal-overlay hidden">
+        <div class="fin-modal-box" style="max-width:460px;">
+          <div class="fin-modal-header">
+            <h2 id="psettle-title">Quitar Acerto</h2>
+            <button type="button" class="modal-close-x" data-close-modal="ppl-settle-modal">&times;</button>
+          </div>
+          <form id="ppl-settle-form" class="form-grid">
+            <input type="hidden" id="psettle-debt-id" value="" />
+            <input type="hidden" id="psettle-direction" value="owes_me" />
+            <p class="small muted" id="psettle-info"></p>
+
+            <div>
+              <label for="psettle-date">Data da quitação</label>
+              <input type="date" id="psettle-date" required />
+            </div>
+
+            <label class="toggle-box" id="psettle-sync-wrap">
+              <input type="checkbox" id="psettle-sync-fin" checked />
+              <span id="psettle-sync-label">Registrar pagamento no Financeiro</span>
+            </label>
+
+            <div id="psettle-fin-fields" class="form-grid" style="gap:10px;">
+              <div class="row-2">
+                <div>
+                  <label for="psettle-account">Conta</label>
+                  <select id="psettle-account"></select>
+                </div>
+                <div>
+                  <label for="psettle-method">Forma</label>
+                  <select id="psettle-method">
+                    <option value="pix">Pix</option>
+                    <option value="debit">Débito</option>
+                    <option value="credit">Crédito</option>
+                    <option value="cash">Dinheiro</option>
+                    <option value="boleto">Boleto</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="psettle-category">Categoria (opcional)</label>
+                <select id="psettle-category"></select>
+              </div>
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" data-close-modal="ppl-settle-modal">Cancelar</button>
+              <button type="submit" class="btn-primary">Confirmar Quitação</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(root);
+  }
+
+  function populateFinanceDropdowns(accSelectId, catSelectId, direction, selectedAccId = null, selectedCatId = null) {
+    const accEl = document.getElementById(accSelectId);
+    const catEl = document.getElementById(catSelectId);
+
+    if (accEl) {
+      accEl.innerHTML = pplState.financeAccounts.length
+        ? pplState.financeAccounts
+            .map((a) => `<option value="${a.id}">${esc(a.name)}${a.is_default ? " ★" : ""}</option>`)
+            .join("")
+        : `<option value="">Nenhuma conta cadastrada</option>`;
+      const pick = selectedAccId ? String(selectedAccId) : getDefaultAccountId();
+      if (pick) accEl.value = pick;
+    }
+
+    if (catEl) {
+      const wantType = direction === "owes_me" ? "income" : "expense";
+      const cats = pplState.financeCategories.filter((c) => c.category_type === wantType);
+      catEl.innerHTML =
+        `<option value="">Sem categoria</option>` +
+        cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+      if (selectedCatId && cats.some((c) => String(c.id) === String(selectedCatId))) {
+        catEl.value = String(selectedCatId);
+      }
+    }
   }
 
   // ==================== CARREGAMENTO ====================
@@ -105,8 +323,17 @@
     if (fav) params.set("favorites_only", "true");
 
     try {
-      const summary = await req(`/api/people/summary?${params.toString()}`);
+      const [summary, debtsSummary, accounts, categories] = await Promise.all([
+        req(`/api/people/summary?${params.toString()}`),
+        req("/api/people/debts/summary"),
+        req("/api/finance/accounts").catch(() => []),
+        req("/api/finance/categories").catch(() => []),
+      ]);
+
       pplState.summary = summary;
+      pplState.debtsSummary = debtsSummary;
+      pplState.financeAccounts = accounts || [];
+      pplState.financeCategories = categories || [];
 
       if (!pplState.selectedId || !summary.people.some((p) => p.id === pplState.selectedId)) {
         pplState.selectedId = summary.people[0]?.id || null;
@@ -119,6 +346,12 @@
       toast(`Pessoas: ${err.message}`, "danger");
     }
   }
+
+  window.addEventListener("atlas:data-changed", () => {
+    if (!pplState.isSelfNotifying) {
+      loadPeople();
+    }
+  });
 
   // ==================== RENDERIZAÇÃO ====================
 
@@ -148,6 +381,23 @@
     document.getElementById("ppl-kpi-gifts-sub").textContent =
       totalIdeas ? "Ideias pendentes de compra" : "Nenhuma ideia cadastrada";
 
+    // KPI de Acertos / Dívidas
+    const ds = pplState.debtsSummary;
+    const debtValEl = document.getElementById("ppl-kpi-debts");
+    const debtSubEl = document.getElementById("ppl-kpi-debts-sub");
+    if (debtValEl && debtSubEl && ds) {
+      if (ds.open_count === 0) {
+        debtValEl.textContent = "Zerado";
+        debtValEl.className = "kpi-value";
+        debtSubEl.textContent = "Nenhum acerto em aberto";
+      } else {
+        const sign = ds.net_balance > 0 ? "+" : ds.net_balance < 0 ? "-" : "";
+        debtValEl.textContent = `${sign}${fmtMoney(Math.abs(ds.net_balance))}`;
+        debtValEl.className = `kpi-value ${ds.net_balance > 0 ? "val-pos" : ds.net_balance < 0 ? "val-neg" : ""}`;
+        debtSubEl.textContent = `A receber: ${fmtMoney(ds.total_to_receive)} · A pagar: ${fmtMoney(ds.total_to_pay)}`;
+      }
+    }
+
     renderList(s.people);
     renderDetail(getSelectedPerson());
   }
@@ -166,6 +416,18 @@
             ? `<span class="pill pill-rose">${p.days_until_birthday === 0 ? "Hoje!" : `${p.days_until_birthday}d`}</span>`
             : "";
 
+        const debtInfo = getPersonNetDebt(p.id);
+        let debtBadge = "";
+        if (debtInfo.openCount > 0) {
+          if (debtInfo.net > 0) {
+            debtBadge = `<span class="pill pill-sage" title="Te deve">+${fmtMoney(debtInfo.net)}</span>`;
+          } else if (debtInfo.net < 0) {
+            debtBadge = `<span class="pill pill-danger" title="Você deve">-${fmtMoney(Math.abs(debtInfo.net))}</span>`;
+          } else {
+            debtBadge = `<span class="pill pill-amber">${debtInfo.openCount} acerto(s)</span>`;
+          }
+        }
+
         return `
           <div class="person-row ${p.id === pplState.selectedId ? "selected" : ""}" data-select-person="${p.id}">
             <div style="display:flex; align-items:center; gap:10px; min-width:0;">
@@ -174,6 +436,7 @@
                 <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                   <strong>${esc(p.nickname || p.name)}</strong>
                   ${bdayBadge}
+                  ${debtBadge}
                 </div>
                 <div class="muted small">${esc(p.relationship_type)}${p.nickname ? ` · ${esc(p.name)}` : ""}</div>
               </div>
@@ -185,6 +448,107 @@
         `;
       })
       .join("");
+  }
+
+  function renderDebtsSection(p) {
+    const allDebts = getDebtsForPerson(p.id);
+    const stats = getPersonNetDebt(p.id);
+
+    const filtered = allDebts.filter((d) => {
+      if (pplState.debtStatusFilter === "open") return d.status === "open";
+      if (pplState.debtStatusFilter === "settled") return d.status === "settled";
+      return true;
+    });
+
+    let balancePill = `<span class="pill pill-neutral">Tudo acertado</span>`;
+    if (stats.openCount > 0) {
+      if (stats.net > 0) {
+        balancePill = `<span class="pill pill-sage">Te deve ${fmtMoney(stats.net)}</span>`;
+      } else if (stats.net < 0) {
+        balancePill = `<span class="pill pill-danger">Você deve ${fmtMoney(Math.abs(stats.net))}</span>`;
+      } else {
+        balancePill = `<span class="pill pill-amber">Saldo empatado (${stats.openCount} aberto(s))</span>`;
+      }
+    }
+
+    const listHtml = filtered.length
+      ? filtered
+          .map((d) => {
+            const isOwesMe = d.direction === "owes_me";
+            const isSettled = d.status === "settled";
+            const dirLabel = isOwesMe ? "Me deve" : "Eu devo";
+            const dirCls = isOwesMe ? "pill-sage" : "pill-danger";
+            const valCls = isOwesMe ? "val-pos" : "val-neg";
+            const sign = isOwesMe ? "+" : "-";
+
+            return `
+              <div class="item-card" style="${isSettled ? "opacity:0.62;" : ""}">
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span class="pill ${dirCls}">${dirLabel}</span>
+                    <strong style="${isSettled ? "text-decoration:line-through;" : ""}">${esc(d.description)}</strong>
+                    ${isSettled ? `<span class="pill pill-sage">Quitado ✓</span>` : `<span class="pill pill-amber">Em aberto</span>`}
+                    ${
+                      d.finance_tx_id
+                        ? `<span class="pill pill-violet" title="Sincronizado com o Financeiro">Financeiro${d.account_name ? `: ${esc(d.account_name)}` : ""}</span>`
+                        : ""
+                    }
+                  </div>
+                  <div class="muted small" style="margin-top:3px;">
+                    Data: ${fmtDateBR(d.debt_date)}
+                    ${d.due_date && !isSettled ? ` · Previsão: ${fmtDateBR(d.due_date)}` : ""}
+                    ${d.settled_date && isSettled ? ` · Quitado em ${fmtDateBR(d.settled_date)}` : ""}
+                    ${d.notes ? ` · ${esc(d.notes)}` : ""}
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; flex-shrink:0;">
+                  <strong class="${valCls}">${sign}${fmtMoney(d.amount)}</strong>
+                  ${
+                    isSettled
+                      ? `<button type="button" class="btn-chip" data-reopen-debt="${d.id}" title="Voltar para em aberto">↺ Reabrir</button>`
+                      : `<button type="button" class="btn-chip" data-settle-debt="${d.id}" style="border-color:rgba(34,197,94,0.45); color:#4ade80;">✓ Quitar</button>`
+                  }
+                  <button type="button" class="btn-chip" data-edit-debt="${d.id}">Editar</button>
+                  <button type="button" class="btn-delete" data-del-debt="${d.id}">Excluir</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="muted small">${
+          allDebts.length
+            ? "Nenhum acerto para esse filtro."
+            : "Nenhum valor em aberto com esta pessoa. Clique em <strong>+ Acerto / Dívida</strong> para lançar algo que ela te deve ou que você deve (já sincroniza com o Financeiro)."
+        }</p>`;
+
+    return `
+      <div class="dossier-section">
+        <div class="panel-header" style="margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h3 style="margin:0;">Acertos &amp; Dívidas</h3>
+            ${balancePill}
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            ${
+              allDebts.length
+                ? `<select id="ppl-debt-status-filter" style="width:auto; padding:5px 8px; font-size:0.78rem;">
+                    <option value="all" ${pplState.debtStatusFilter === "all" ? "selected" : ""}>Todos (${allDebts.length})</option>
+                    <option value="open" ${pplState.debtStatusFilter === "open" ? "selected" : ""}>Em aberto (${stats.openCount})</option>
+                    <option value="settled" ${pplState.debtStatusFilter === "settled" ? "selected" : ""}>Quitados (${allDebts.length - stats.openCount})</option>
+                  </select>`
+                : ""
+            }
+            <button type="button" class="btn-primary" id="ppl-open-debt-btn" style="padding:6px 12px; font-size:0.8rem;">+ Acerto / Dívida</button>
+          </div>
+        </div>
+        ${
+          stats.toReceive > 0 && stats.toPay > 0
+            ? `<div class="muted small" style="margin-bottom:8px;">Te deve: <strong class="val-pos">${fmtMoney(stats.toReceive)}</strong> · Você deve: <strong class="val-neg">${fmtMoney(stats.toPay)}</strong></div>`
+            : ""
+        }
+        <div class="stack">${listHtml}</div>
+      </div>
+    `;
   }
 
   function renderMeasurementGroup(label, pairs) {
@@ -322,7 +686,6 @@
       return;
     }
 
-    // Contatos
     const contactItems = [];
     if (p.phone) {
       contactItems.push(`<a class="contact-pill" href="https://wa.me/${cleanPhone(p.phone)}" target="_blank" rel="noopener">WhatsApp · ${esc(p.phone)}</a>`);
@@ -335,13 +698,12 @@
       contactItems.push(`<a class="contact-pill" href="mailto:${encodeURIComponent(p.email)}">E-mail · ${esc(p.email)}</a>`);
     }
     if (p.pix_key) {
-      contactItems.push(`<span class="contact-pill">Pix · ${esc(p.pix_key)}</span>`);
+      contactItems.push(`<span class="contact-pill" data-copy-pix="${esc(p.pix_key)}" style="cursor:pointer;" title="Clique para copiar chave Pix">Pix · ${esc(p.pix_key)}</span>`);
     }
     if (p.other_contact) {
       contactItems.push(`<span class="contact-pill">${esc(p.other_contact)}</span>`);
     }
 
-    // Medidas em 3 blocos específicos
     const measureBlocks = [
       renderMeasurementGroup("Calçados & Acessórios", [
         ["Pé (Nº)", p.shoe_size],
@@ -393,7 +755,6 @@
       ? `<div class="measure-groups">${measureBlocks.join("")}${extraMeasures ? `<div class="muted small" style="display:flex; flex-direction:column; gap:3px;">${extraMeasures}</div>` : ""}</div>`
       : `<p class="muted small">Nenhuma medida cadastrada ainda. Clique em <strong>Editar Ficha</strong> para preencher pé, dedos, roupas e medidas corporais.</p>`;
 
-    // Links & Coisas Salvas
     const linksHtml = p.links?.length
       ? p.links
           .map(
@@ -414,7 +775,6 @@
           .join("")
       : `<p class="muted small">Nenhum link ou referência salva (wishlists, playlists, redes, inspirações...).</p>`;
 
-    // Horários
     const schedulesHtml = p.schedules?.length
       ? p.schedules
           .map((s) => {
@@ -434,7 +794,6 @@
           .join("")
       : `<p class="muted small">Nenhum horário cadastrado (trabalho, faculdade, folga, academia...).</p>`;
 
-    // Presentes
     const giftLabels = {
       idea: ["Ideia", "pill-violet"],
       bought: ["Comprado", "pill-amber"],
@@ -465,7 +824,6 @@
           .join("")
       : `<p class="muted small">Nenhuma ideia de presente anotada ainda.</p>`;
 
-    // Datas importantes
     const datesHtml = p.important_dates?.length
       ? p.important_dates
           .map(
@@ -532,6 +890,11 @@
 
       ${quickFactsHtml}
 
+      <!-- Acertos & Dívidas (Integrado ao Financeiro) -->
+      ${renderDebtsSection(p)}
+
+      <hr class="sep" />
+
       <!-- Comidas & Gostos Estruturados -->
       ${renderPreferencesSection(p)}
 
@@ -589,6 +952,99 @@
         </div>
       </div>
     `;
+  }
+
+  // ==================== MODAIS: ACERTOS / DÍVIDAS ====================
+
+  function setDebtDirection(dir) {
+    document.getElementById("pdebt-direction").value = dir;
+    document.querySelectorAll("#pdebt-dir-seg .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.pdebtDir === dir);
+    });
+    const curAcc = document.getElementById("pdebt-account")?.value || null;
+    const curCat = document.getElementById("pdebt-category")?.value || null;
+    populateFinanceDropdowns("pdebt-account", "pdebt-category", dir, curAcc, curCat);
+  }
+
+  function toggleDebtFinFields() {
+    const sync = document.getElementById("pdebt-sync-fin")?.checked;
+    document.getElementById("pdebt-fin-fields")?.classList.toggle("hidden", !sync);
+  }
+
+  function openDebtModal(existing = null) {
+    const form = document.getElementById("ppl-debt-form");
+    form?.reset();
+    document.getElementById("pdebt-edit-id").value = existing ? String(existing.id) : "";
+    document.getElementById("pdebt-modal-title").textContent = existing ? "Editar Acerto" : "Novo Acerto / Dívida";
+    document.getElementById("pdebt-submit-btn").textContent = existing ? "Salvar Alterações" : "Salvar Acerto";
+
+    const dir = existing?.direction || "owes_me";
+    setDebtDirection(dir);
+
+    const syncCheck = document.getElementById("pdebt-sync-fin");
+    const syncLbl = document.getElementById("pdebt-sync-label");
+
+    if (existing) {
+      document.getElementById("pdebt-amount").value = existing.amount;
+      document.getElementById("pdebt-date").value = existing.debt_date || todayStr;
+      document.getElementById("pdebt-desc").value = existing.description || "";
+      document.getElementById("pdebt-due").value = existing.due_date || "";
+      document.getElementById("pdebt-notes").value = existing.notes || "";
+      document.getElementById("pdebt-method").value = existing.payment_method || "pix";
+
+      if (existing.finance_tx_id) {
+        syncCheck.checked = true;
+        syncCheck.disabled = true;
+        syncLbl.textContent = "Vinculado ao Financeiro (alterações sincronizam automaticamente)";
+      } else {
+        syncCheck.checked = false;
+        syncCheck.disabled = false;
+        syncLbl.textContent = "Vincular e lançar agora no Financeiro";
+      }
+      populateFinanceDropdowns("pdebt-account", "pdebt-category", dir, existing.account_id, existing.category_id);
+    } else {
+      document.getElementById("pdebt-date").value = todayStr;
+      syncCheck.disabled = false;
+      syncCheck.checked = pplState.financeAccounts.length > 0;
+      syncLbl.textContent = "Lançar no Financeiro como pendente";
+      populateFinanceDropdowns("pdebt-account", "pdebt-category", dir);
+    }
+
+    toggleDebtFinFields();
+    openModal("ppl-debt-modal");
+    setTimeout(() => document.getElementById("pdebt-amount")?.focus(), 40);
+  }
+
+  function openSettleModal(debt) {
+    document.getElementById("ppl-settle-form")?.reset();
+    document.getElementById("psettle-debt-id").value = String(debt.id);
+    document.getElementById("psettle-direction").value = debt.direction;
+    document.getElementById("psettle-date").value = todayStr;
+
+    const isOwesMe = debt.direction === "owes_me";
+    document.getElementById("psettle-title").textContent = isOwesMe ? "Confirmar Recebimento" : "Confirmar Pagamento";
+    document.getElementById("psettle-info").textContent = `${debt.description} · ${fmtMoney(debt.amount)} (${isOwesMe ? `${debt.person_name} te pagou` : `Você pagou ${debt.person_name}`})`;
+
+    const syncCheck = document.getElementById("psettle-sync-fin");
+    const syncLbl = document.getElementById("psettle-sync-label");
+
+    if (debt.finance_tx_id) {
+      syncCheck.checked = true;
+      syncCheck.disabled = true;
+      syncLbl.textContent = "Dar baixa (marcar como Pago) no lançamento vinculado do Financeiro";
+    } else {
+      syncCheck.disabled = false;
+      syncCheck.checked = pplState.financeAccounts.length > 0;
+      syncLbl.textContent = isOwesMe
+        ? "Lançar entrada (Receita paga) no Financeiro"
+        : "Lançar saída (Despesa paga) no Financeiro";
+    }
+
+    document.getElementById("psettle-method").value = debt.payment_method || "pix";
+    populateFinanceDropdowns("psettle-account", "psettle-category", debt.direction, debt.account_id, debt.category_id);
+    document.getElementById("psettle-fin-fields")?.classList.toggle("hidden", !syncCheck.checked);
+
+    openModal("ppl-settle-modal");
   }
 
   // ==================== MODAIS: PESSOA & GOSTOS ====================
@@ -734,6 +1190,94 @@
   }
 
   // ==================== EVENTOS ====================
+
+  function bindDebtModalEvents() {
+    document.querySelectorAll("#pdebt-dir-seg .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setDebtDirection(btn.dataset.pdebtDir));
+    });
+
+    document.getElementById("pdebt-sync-fin")?.addEventListener("change", toggleDebtFinFields);
+    document.getElementById("psettle-sync-fin")?.addEventListener("change", (e) => {
+      document.getElementById("psettle-fin-fields")?.classList.toggle("hidden", !e.target.checked);
+    });
+
+    // Submit: Novo / Editar Acerto
+    document.getElementById("ppl-debt-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!pplState.selectedId) return;
+
+      const editId = document.getElementById("pdebt-edit-id").value;
+      const sync = document.getElementById("pdebt-sync-fin").checked;
+      const accVal = document.getElementById("pdebt-account").value;
+      const catVal = document.getElementById("pdebt-category").value;
+
+      if (sync && !accVal) {
+        toast("Selecione uma conta do Financeiro ou desmarque a sincronização.", "warning");
+        return;
+      }
+
+      const payload = {
+        direction: document.getElementById("pdebt-direction").value,
+        description: document.getElementById("pdebt-desc").value.trim(),
+        amount: Number(document.getElementById("pdebt-amount").value),
+        debt_date: document.getElementById("pdebt-date").value || todayStr,
+        due_date: document.getElementById("pdebt-due").value || null,
+        notes: document.getElementById("pdebt-notes").value.trim() || null,
+        sync_to_finance: sync,
+        account_id: sync && accVal ? Number(accVal) : null,
+        category_id: sync && catVal ? Number(catVal) : null,
+        payment_method: document.getElementById("pdebt-method").value || "pix",
+      };
+
+      try {
+        if (editId) {
+          await req(`/api/people/debts/${editId}`, { method: "PATCH", body: payload });
+          toast("Acerto atualizado!", "success");
+        } else {
+          await req(`/api/people/${pplState.selectedId}/debts`, { method: "POST", body: payload });
+          toast(sync ? "Acerto salvo e lançado no Financeiro!" : "Acerto salvo na ficha!", "success");
+        }
+        closeModal("ppl-debt-modal");
+        await loadPeople();
+        notifyGlobal();
+      } catch (err) {
+        toast(err.message, "danger");
+      }
+    });
+
+    // Submit: Quitar Acerto
+    document.getElementById("ppl-settle-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const debtId = document.getElementById("psettle-debt-id").value;
+      const sync = document.getElementById("psettle-sync-fin").checked;
+      const accVal = document.getElementById("psettle-account").value;
+      const catVal = document.getElementById("psettle-category").value;
+
+      if (sync && !accVal) {
+        toast("Selecione uma conta do Financeiro ou desmarque a opção.", "warning");
+        return;
+      }
+
+      try {
+        await req(`/api/people/debts/${debtId}/settle`, {
+          method: "POST",
+          body: {
+            settled_date: document.getElementById("psettle-date").value || todayStr,
+            sync_to_finance: sync,
+            account_id: sync && accVal ? Number(accVal) : null,
+            category_id: sync && catVal ? Number(catVal) : null,
+            payment_method: document.getElementById("psettle-method").value || "pix",
+          },
+        });
+        closeModal("ppl-settle-modal");
+        await loadPeople();
+        notifyGlobal();
+        toast(sync ? "Acerto quitado e baixado no Financeiro!" : "Acerto marcado como quitado!", "success");
+      } catch (err) {
+        toast(err.message, "danger");
+      }
+    });
+  }
 
   document.getElementById("ppl-open-new-modal").addEventListener("click", openNewPersonModal);
 
@@ -966,16 +1510,93 @@
     }
   });
 
-  // Mudança do filtro de sentimento dentro da ficha
+  // Mudança dos filtros internos dentro da ficha
   document.getElementById("people-view").addEventListener("change", (e) => {
     if (e.target.id === "ppl-pref-sent-filter") {
       pplState.prefSentFilter = e.target.value;
+      renderDetail(getSelectedPerson());
+    } else if (e.target.id === "ppl-debt-status-filter") {
+      pplState.debtStatusFilter = e.target.value;
       renderDetail(getSelectedPerson());
     }
   });
 
   // Cliques delegados dentro de #people-view
   document.getElementById("people-view").addEventListener("click", async (e) => {
+    const copyPix = e.target.closest("[data-copy-pix]");
+    if (copyPix) {
+      try {
+        await navigator.clipboard.writeText(copyPix.dataset.copyPix);
+        toast("Chave Pix copiada!", "success");
+      } catch (_) {}
+      return;
+    }
+
+    if (e.target.id === "ppl-open-debt-btn") {
+      openDebtModal(null);
+      return;
+    }
+
+    const settleBtn = e.target.closest("[data-settle-debt]");
+    if (settleBtn) {
+      const debt = (pplState.debtsSummary?.debts || []).find((d) => String(d.id) === settleBtn.dataset.settleDebt);
+      if (debt) openSettleModal(debt);
+      return;
+    }
+
+    const reopenBtn = e.target.closest("[data-reopen-debt]");
+    if (reopenBtn) {
+      try {
+        await req(`/api/people/debts/${reopenBtn.dataset.reopenDebt}/reopen`, { method: "POST" });
+        await loadPeople();
+        notifyGlobal();
+        toast("Acerto reaberto (e marcado como pendente no Financeiro se vinculado).", "info");
+      } catch (err) {
+        toast(err.message, "danger");
+      }
+      return;
+    }
+
+    const editDebtBtn = e.target.closest("[data-edit-debt]");
+    if (editDebtBtn) {
+      const debt = (pplState.debtsSummary?.debts || []).find((d) => String(d.id) === editDebtBtn.dataset.editDebt);
+      if (debt) openDebtModal(debt);
+      return;
+    }
+
+    const delDebtBtn = e.target.closest("[data-del-debt]");
+    if (delDebtBtn) {
+      const debtId = delDebtBtn.dataset.delDebt;
+      const cardEl = delDebtBtn.closest(".item-card");
+      const debt = (pplState.debtsSummary?.debts || []).find((d) => String(d.id) === String(debtId));
+      let delFinTx = false;
+
+      if (debt?.finance_tx_id) {
+        const choice = await window.atlasUI.confirm({
+          title: "Excluir acerto vinculado",
+          message: "Este acerto possui um lançamento vinculado no Financeiro. O que deseja excluir?",
+          buttons: [
+            { label: "Cancelar", value: null, variant: "secondary" },
+            { label: "Só em Pessoas", value: "only_people", variant: "warning" },
+            { label: "Pessoas + Financeiro", value: "both", variant: "danger" },
+          ],
+        });
+        if (!choice) return;
+        delFinTx = choice === "both";
+      }
+
+      window.atlasUI.deleteWithUndo({
+        label: delFinTx ? "Excluindo acerto e lançamento do Financeiro..." : "Excluindo acerto...",
+        cardEl,
+        onCommit: async () => {
+          await req(`/api/people/debts/${debtId}?delete_finance_tx=${delFinTx}`, { method: "DELETE" });
+          await loadPeople();
+          notifyGlobal();
+        },
+      });
+      return;
+    }
+
     const catChip = e.target.closest("[data-pref-cat-filter]");
     if (catChip) {
       pplState.prefCatFilter = catChip.dataset.prefCatFilter;
@@ -1073,7 +1694,7 @@
       const id = delPerson.dataset.delPerson;
       const ok = await window.atlasUI.confirm({
         title: "Excluir ficha?",
-        message: "Todos os gostos, links, medidas, horários, presentes e datas desta pessoa serão removidos.",
+        message: "Todos os acertos, gostos, links, medidas, horários, presentes e datas desta pessoa serão removidos.",
       });
       if (!ok) return;
       window.atlasUI.deleteWithUndo({
@@ -1128,5 +1749,7 @@
     }
   });
 
+  ensureDebtKpiAndModals();
+  bindDebtModalEvents();
   loadPeople();
 })();

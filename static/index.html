@@ -121,6 +121,40 @@
       padding: 6px 10px;
       font-size: 0.82rem;
     }
+    .focus-panel-box {
+      border-left: 3px solid #7c3aed;
+      margin-bottom: 14px;
+    }
+    .focus-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.9fr) minmax(280px, 1.3fr);
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .focus-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .focus-clock-display {
+      font-size: 2.7rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      margin: 6px 0 10px;
+    }
+    .focus-preset-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .focus-preset-btn.active {
+      background: rgba(124, 58, 237, 0.24) !important;
+      border-color: #7c3aed !important;
+      color: #ddd6fe !important;
+    }
   </style>
 </head>
 <body>
@@ -146,6 +180,10 @@
         <button class="nav-item" data-view="finance-view">
           <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
           <span>Financeiro</span>
+        </button>
+        <button class="nav-item" data-view="projects-view">
+          <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Projetos</span>
         </button>
         <button class="nav-item" data-view="people-view">
           <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -352,6 +390,66 @@
             <hr class="sep" />
             <h3>Resumo &amp; Vencimentos do Dia</h3>
             <div id="day-panel-summary" class="stack hub-day-scroll"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PROJETOS ==================== -->
+      <section id="projects-view" class="view">
+        <header class="page-header">
+          <div>
+            <h1>Projetos &amp; Ideias</h1>
+            <p class="subtitle">Centralize ideias, backlog, decisões técnicas, links e importe/exporte em JSON ou Markdown.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-secondary" id="prj-open-template-btn" type="button">Ver estrutura esperada</button>
+            <button class="btn-secondary" id="prj-open-import-btn" type="button">Importar JSON</button>
+            <button class="btn-primary" id="prj-open-new-btn" type="button">+ Novo Projeto</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Projetos</span>
+            <strong class="kpi-value" id="prj-kpi-total">0</strong>
+            <span class="kpi-sub" id="prj-kpi-total-sub">0 em andamento</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Ideias / Itens Abertos</span>
+            <strong class="kpi-value" id="prj-kpi-open">0</strong>
+            <span class="kpi-sub" id="prj-kpi-open-sub">0 item(ns) no total</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Prioridade Alta</span>
+            <strong class="kpi-value val-neg" id="prj-kpi-high">0</strong>
+            <span class="kpi-sub" id="prj-kpi-high-sub">Nenhuma urgência aberta</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Concluídos</span>
+            <strong class="kpi-value val-pos" id="prj-kpi-done">0</strong>
+            <span class="kpi-sub" id="prj-kpi-done-sub">Sem itens ainda</span>
+          </div>
+        </div>
+
+        <div class="people-split">
+          <div class="panel">
+            <div class="form-grid" style="margin-bottom:12px; gap:8px;">
+              <input type="text" id="prj-search" placeholder="Buscar projeto, stack ou ideia..." />
+              <select id="prj-filter-status">
+                <option value="">Todos os status</option>
+                <option value="ideia">Ideia</option>
+                <option value="planejando">Planejando</option>
+                <option value="em_andamento">Em andamento</option>
+                <option value="pausado">Pausado</option>
+                <option value="concluido">Concluído</option>
+                <option value="arquivado">Arquivado</option>
+              </select>
+            </div>
+            <div id="prj-list" class="stack"></div>
+          </div>
+
+          <div class="panel" id="prj-detail-panel">
+            <p class="muted small">Selecione um projeto à esquerda, clique em <strong>+ Novo Projeto</strong> ou use <strong>Importar JSON</strong> para começar.</p>
           </div>
         </div>
       </section>
@@ -1072,48 +1170,109 @@
       <section id="studies-view" class="view">
         <header class="page-header">
           <div>
-            <h1>Estudos</h1>
-            <p class="subtitle">Matérias, metas semanais e histórico de sessões.</p>
+            <h1>Estudos &amp; Foco</h1>
+            <p class="subtitle">Horas estudadas, modo foco com alarme, áreas, trilha de tópicos, caderno de resumos e materiais.</p>
+          </div>
+          <div class="date-switcher">
+            <button class="btn-secondary" id="std-open-focus-btn" type="button">⏱ Modo Foco</button>
+            <button class="btn-secondary" id="std-open-session-btn" type="button">+ Registrar Sessão</button>
+            <button class="btn-primary" id="std-open-subject-btn" type="button">+ Nova Matéria</button>
           </div>
         </header>
 
-        <div class="grid-two">
-          <div class="panel">
-            <h2>Matérias &amp; Metas</h2>
-            <div id="subjects-list" class="stack"></div>
-            <hr class="sep" />
-            <h3>Nova Matéria</h3>
-            <form id="subject-form" class="form-grid">
-              <input type="text" id="subject-name" placeholder="Ex: Python, SQL, Mandarim..." required />
-              <div class="row-2">
-                <input type="text" id="subject-description" placeholder="Foco (opcional)" />
-                <input type="number" id="subject-target" min="0" value="180" placeholder="Meta semanal (min)" />
-              </div>
-              <button type="submit" class="btn-primary">Cadastrar Matéria</button>
-            </form>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Estudado</span>
+            <strong class="kpi-value" id="std-kpi-total">0m</strong>
+            <span class="kpi-sub" id="std-kpi-total-sub">0 sessão(ões) registradas</span>
           </div>
-
-          <div class="panel">
-            <h2>Registrar Sessão</h2>
-            <form id="session-form" class="form-grid">
-              <div><label for="session-subject">Matéria</label><select id="session-subject" required></select></div>
-              <div class="row-2">
-                <div><label for="session-date">Data</label><input type="date" id="session-date" required /></div>
-                <div><label for="session-duration">Duração (min)</label><input type="number" id="session-duration" min="1" value="45" required /></div>
-              </div>
-              <div><label for="session-topic">Assunto</label><input type="text" id="session-topic" required /></div>
-              <div><label for="session-notes">Observações</label><textarea id="session-notes" rows="2"></textarea></div>
-              <button type="submit" class="btn-primary">Registrar Sessão</button>
-            </form>
+          <div class="kpi-card">
+            <span class="kpi-label">Últimos 7 Dias</span>
+            <strong class="kpi-value val-pos" id="std-kpi-7d">0m</strong>
+            <span class="kpi-sub" id="std-kpi-7d-sub">Ainda sem sessão hoje</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Últimos 30 Dias</span>
+            <strong class="kpi-value val-sav" id="std-kpi-30d">0m</strong>
+            <span class="kpi-sub" id="std-kpi-30d-sub">0 dia(s) com estudo no mês</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Tópicos Dominados</span>
+            <strong class="kpi-value" id="std-kpi-topics">0/0</strong>
+            <span class="kpi-sub" id="std-kpi-topics-sub">Adicione tópicos nas matérias</span>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-header">
-            <h2>Histórico de Sessões</h2>
-            <select id="filter-subject" style="max-width:240px;"><option value="">Todas as matérias</option></select>
+        <!-- PAINEL DO MODO FOCO (COM ALARME) -->
+        <div id="std-focus-panel" class="panel focus-panel-box hidden">
+          <div class="panel-header" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h2 style="margin:0;">Modo Foco</h2>
+              <span class="pill pill-violet" id="std-focus-mode-badge">Timer · 25m</span>
+            </div>
+            <div class="focus-preset-row">
+              <button type="button" class="btn-chip focus-preset-btn" data-focus-preset="15">15m</button>
+              <button type="button" class="btn-chip focus-preset-btn active" data-focus-preset="25">25m</button>
+              <button type="button" class="btn-chip focus-preset-btn" data-focus-preset="50">50m</button>
+              <button type="button" class="btn-chip focus-preset-btn" data-focus-preset="5">Pausa 5m</button>
+              <button type="button" class="btn-chip focus-preset-btn" id="std-focus-sw-btn">Cronômetro livre</button>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <input type="number" id="std-focus-custom-min" min="1" max="300" placeholder="min" style="width:66px; padding:4px 7px; font-size:0.78rem;" />
+                <button type="button" class="btn-chip" id="std-focus-custom-btn">Definir</button>
+              </div>
+              <button type="button" class="btn-chip" id="std-focus-test-sound-btn" title="Testar toque do alarme">🔔 Som</button>
+            </div>
           </div>
-          <div id="sessions-list" class="stack"></div>
+
+          <div class="focus-grid">
+            <div>
+              <div class="focus-clock-display" id="std-focus-clock">25:00</div>
+              <div class="progress-track" style="margin-bottom:12px;">
+                <div class="progress-fill violet" id="std-focus-bar" style="width:0%"></div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn-primary" id="std-focus-start-btn">Iniciar Foco</button>
+                <button type="button" class="btn-secondary" id="std-focus-reset-btn">Zerar</button>
+                <button type="button" class="btn-save hidden" id="std-focus-finish-btn">✓ Finalizar e Salvar</button>
+                <button type="button" class="btn-delete hidden" id="std-focus-stop-alarm-btn">🔇 Parar Alarme</button>
+              </div>
+            </div>
+
+            <div class="form-grid" style="gap:8px;">
+              <div class="row-2">
+                <div>
+                  <label for="std-focus-subject">Matéria em foco</label>
+                  <select id="std-focus-subject"></select>
+                </div>
+                <div>
+                  <label for="std-focus-topic-select">Tópico da trilha (opcional)</label>
+                  <select id="std-focus-topic-select">
+                    <option value="">Assunto livre (digitar abaixo)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="std-focus-topic-text">O que você vai estudar agora?</label>
+                <input type="text" id="std-focus-topic-text" placeholder="Ex: Prática de tons, Exercícios de frações, List comprehension..." />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="people-split">
+          <div class="panel">
+            <div class="form-grid" style="margin-bottom:12px; gap:8px;">
+              <input type="text" id="std-search" placeholder="Buscar matéria, área ou tópico..." />
+              <select id="std-filter-area">
+                <option value="">Todas as áreas</option>
+              </select>
+            </div>
+            <div id="std-subjects-list" class="stack"></div>
+          </div>
+
+          <div class="panel" id="std-detail-panel">
+            <p class="muted small">Selecione uma matéria à esquerda ou clique em <strong>+ Nova Matéria</strong> para organizar seus assuntos, tópicos, resumos e horas estudadas.</p>
+          </div>
         </div>
       </section>
 
@@ -1295,6 +1454,7 @@
                   <input type="text" id="note-category" list="note-cat-list" value="Geral" required />
                   <datalist id="note-cat-list">
                     <option value="Pendências"></option>
+                    <option value="Projetos"></option>
                     <option value="Compras"></option>
                     <option value="Casa & Rotina"></option>
                     <option value="Saúde"></option>
@@ -2705,6 +2865,8 @@
   <script src="/static/gym.js"></script>
   <script src="/static/notes.js"></script>
   <script src="/static/trips.js"></script>
+  <script src="/static/projects.js"></script>
+  <script src="/static/studies.js"></script>
 
 </body>
 </html>
