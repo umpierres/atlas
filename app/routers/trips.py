@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models_trips import (
@@ -140,19 +140,21 @@ def _ensure_tables(db: Session) -> None:
     global _TRIPS_TABLES_READY
     if _TRIPS_TABLES_READY:
         return
+    engine = db.get_bind()
     for model in (Trip, TripItineraryItem, TripBooking, TripExpense, TripChecklistItem, TripPlace):
-        model.__table__.create(bind=db.bind, checkfirst=True)
+        model.__table__.create(bind=engine, checkfirst=True)
     _TRIPS_TABLES_READY = True
 
 
 def _trip_query(db: Session):
     return db.query(Trip).options(
-        joinedload(Trip.itinerary_items),
-        joinedload(Trip.bookings),
-        joinedload(Trip.expenses),
-        joinedload(Trip.checklist_items),
-        joinedload(Trip.places),
+        selectinload(Trip.itinerary_items),
+        selectinload(Trip.bookings),
+        selectinload(Trip.expenses),
+        selectinload(Trip.checklist_items),
+        selectinload(Trip.places),
     )
+
 
 
 def _slugify(text: str) -> str:
@@ -389,6 +391,7 @@ def _serialize_trip(t: Trip) -> dict:
     expenses_my_share = sum((e.amount or 0.0) / max(1, e.split_people or 1) for e in t.expenses)
     expenses_paid = sum(e.amount or 0.0 for e in t.expenses if e.status == "pago")
     expenses_my_paid = sum((e.amount or 0.0) / max(1, e.split_people or 1) for e in t.expenses if e.status == "pago")
+    
 
     total_cost = round(bookings_total + expenses_total, 2)
     my_total_cost = round(bookings_my_share + expenses_my_share, 2)
@@ -466,7 +469,7 @@ def _serialize_trip(t: Trip) -> dict:
                 "amount": e.amount or 0.0,
                 "split_people": e.split_people or 1,
                 "my_share": round((e.amount or 0.0) / max(1, e.split_people or 1), 2),
-                "expense_date": e.expense_date.isoformat(),
+                "expense_date": e.expense_date.isoformat() if e.expense_date else None,
                 "status": e.status,
                 "notes": e.notes,
             }
