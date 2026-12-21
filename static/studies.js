@@ -2507,12 +2507,19 @@
     });
   }
 
+    let loaded = false;
   function init() {
     mountStylesAndShell();
     mountStudyModals();
     bindEvents();
-    loadStudies();
+    window.addEventListener("atlas:view-changed", (e) => {
+      if (e.detail?.viewId === "studies-view" && !loaded) {
+        loaded = true;
+        loadStudies();
+      }
+    });
   }
+
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
