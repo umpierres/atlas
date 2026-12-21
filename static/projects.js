@@ -1196,15 +1196,15 @@
     });
   }
 
+    let loaded = false;
   function init() {
     mountProjectModals();
     bindEvents();
-    loadProjects();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
+    window.addEventListener("atlas:view-changed", (e) => {
+      if (e.detail?.viewId === "projects-view" && !loaded) {
+        loaded = true;
+        loadProjects();
+      }
+    });
   }
 })();
