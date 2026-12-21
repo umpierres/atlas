@@ -7,6 +7,7 @@
     activeTab: "itinerary",
     dayFilter: "",
     placeFilter: "",
+    templateCache: null,
   };
 
   const TRIP_STATUS_META = {
@@ -90,7 +91,9 @@
       let detail = `Erro ${res.status}`;
       try {
         const err = await res.json();
-        detail = err.detail || detail;
+        detail = Array.isArray(err.detail)
+          ? err.detail.map((x) => x.msg || JSON.stringify(x)).join(" · ")
+          : err.detail || detail;
       } catch (_) {}
       throw new Error(detail);
     }
@@ -101,6 +104,224 @@
   function getSelectedTrip() {
     return trpState.trips.find((t) => t.id === trpState.selectedId) || null;
   }
+
+  // ==================== INJEÇÃO DE BOTÕES & MODAIS DE IMPORTAÇÃO/EXPORTAÇÃO ====================
+
+  function mountImportExportUI() {
+    const headerActions = document.querySelector("#trips-view .page-header .date-switcher");
+    if (headerActions && !document.getElementById("trp-open-import-btn")) {
+      const tplBtn = document.createElement("button");
+      tplBtn.type = "button";
+      tplBtn.className = "btn-secondary";
+      tplBtn.id = "trp-open-template-btn";
+      tplBtn.textContent = "Ver estrutura esperada";
+
+      const impBtn = document.createElement("button");
+      impBtn.type = "button";
+      impBtn.className = "btn-secondary";
+      impBtn.id = "trp-open-import-btn";
+      impBtn.textContent = "Importar JSON";
+
+      const newBtn = document.getElementById("trp-open-new-modal");
+      headerActions.insertBefore(tplBtn, newBtn);
+      headerActions.insertBefore(impBtn, newBtn);
+    }
+
+    document.getElementById("trp-io-modals-root")?.remove();
+    const root = document.createElement("div");
+    root.id = "trp-io-modals-root";
+    root.innerHTML = `
+      <!-- Modal: Ver Estrutura Esperada -->
+      <div id="trp-template-modal" class="fin-modal-overlay hidden">
+        <div class="fin-modal-box" style="max-width:680px;">
+          <div class="fin-modal-header">
+            <h2>Estrutura JSON Esperada (Viagens)</h2>
+            <button type="button" class="modal-close-x" data-close-modal="trp-template-modal">&times;</button>
+          </div>
+          <div class="form-grid">
+            <p class="small muted">
+              Use este formato para importar uma viagem completa (roteiro, reservas, gastos, checklist e lugares) ou adicionar itens novos em uma viagem existente sem duplicar.
+            </p>
+            <div id="trp-template-fields" class="insight-box" style="font-size:0.8rem;"></div>
+            <div>
+              <div class="item-top" style="margin-bottom:6px;">
+                <label style="margin:0;">Exemplo pronto para copiar ou adaptar</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn-chip" id="trp-copy-template-btn">Copiar JSON</button>
+                  <button type="button" class="btn-chip" id="trp-download-template-btn">Baixar modelo .json</button>
+                </div>
+              </div>
+              <pre id="trp-template-json" style="background:#0b0d14; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; font-size:0.78rem; line-height:1.45; overflow:auto; max-height:300px; color:#e2e8f0; white-space:pre;"></pre>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" data-close-modal="trp-template-modal">Fechar</button>
+              <button type="button" class="btn-primary" id="trp-go-import-from-tpl">Ir para Importar JSON</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Importar Viagem JSON -->
+      <div id="trp-import-modal" class="fin-modal-overlay hidden">
+        <div class="fin-modal-box" style="max-width:620px;">
+          <div class="fin-modal-header">
+            <h2>Importar Viagem / Roteiro (JSON)</h2>
+            <button type="button" class="modal-close-x" data-close-modal="trp-import-modal">&times;</button>
+          </div>
+          <form id="trp-import-form" class="form-grid">
+            <div class="row-2">
+              <div>
+                <label for="trp-import-file">Escolher arquivo .json (opcional)</label>
+                <input type="file" id="trp-import-file" accept=".json,application/json" />
+              </div>
+              <div>
+                <label for="trp-import-target">Destino da importação</label>
+                <select id="trp-import-target">
+                  <option value="">Criar nova / Mesclar pelo título no JSON</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <div class="item-top" style="margin-bottom:6px;">
+                <label for="trp-import-text" style="margin:0;">Ou cole o JSON aqui</label>
+                <button type="button" class="btn-chip" id="trp-import-show-tpl">Ver estrutura esperada</button>
+              </div>
+              <textarea id="trp-import-text" rows="11" style="font-family:monospace; font-size:0.8rem;" placeholder='{ "title": "Minha Viagem", "destination": "...", "itinerary_items": [ ... ] }' required></textarea>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" data-close-modal="trp-import-modal">Cancelar</button>
+              <button type="submit" class="btn-primary">Importar Agora</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(root);
+
+    document.getElementById("trp-open-template-btn")?.addEventListener("click", openTemplateModal);
+    document.getElementById("trp-open-import-btn")?.addEventListener("click", () => openImportModal(null));
+
+    document.getElementById("trp-copy-template-btn")?.addEventListener("click", async () => {
+      const text = document.getElementById("trp-template-json")?.textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("Modelo JSON copiado!", "success");
+      } catch (_) {
+        toast("Não foi possível copiar automaticamente — selecione o texto acima.", "warning");
+      }
+    });
+
+    document.getElementById("trp-download-template-btn")?.addEventListener("click", () => {
+      const text = document.getElementById("trp-template-json")?.textContent || "{}";
+      const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "modelo_viagem_atlas.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("trp-go-import-from-tpl")?.addEventListener("click", () => {
+      closeM("trp-template-modal");
+      openImportModal(trpState.selectedId);
+    });
+
+    document.getElementById("trp-import-show-tpl")?.addEventListener("click", () => {
+      closeM("trp-import-modal");
+      openTemplateModal();
+    });
+
+    document.getElementById("trp-import-file")?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const ta = document.getElementById("trp-import-text");
+        if (ta) ta.value = String(reader.result || "");
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    document.getElementById("trp-import-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawText = (document.getElementById("trp-import-text")?.value || "").trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (err) {
+        toast(`JSON inválido: ${err.message}`, "danger");
+        return;
+      }
+
+      const targetVal = document.getElementById("trp-import-target")?.value || "";
+      try {
+        const res = await req("/api/trips/import", {
+          method: "POST",
+          body: {
+            data: parsed,
+            target_trip_id: targetVal ? Number(targetVal) : null,
+            merge_by_title: true,
+          },
+        });
+        closeM("trp-import-modal");
+        await loadTrips(res.trip_id);
+        const parts = [
+          res.added_itinerary ? `+${res.added_itinerary} roteiro` : "",
+          res.added_bookings ? `+${res.added_bookings} reserva(s)` : "",
+          res.added_expenses ? `+${res.added_expenses} gasto(s)` : "",
+          res.added_checklist ? `+${res.added_checklist} mala` : "",
+          res.added_places ? `+${res.added_places} lugar(es)` : "",
+        ].filter(Boolean);
+        toast(
+          `${res.created_trip ? "Viagem criada" : "Viagem atualizada"}: ${parts.length ? parts.join(", ") : "nenhum item novo (já existiam)"}.`,
+          "success"
+        );
+      } catch (err) {
+        toast(err.message, "danger");
+      }
+    });
+  }
+
+  async function openTemplateModal() {
+    try {
+      if (!trpState.templateCache) {
+        trpState.templateCache = await req("/api/trips/template");
+      }
+      const { fields, example } = trpState.templateCache;
+      const fieldsEl = document.getElementById("trp-template-fields");
+      if (fieldsEl) {
+        fieldsEl.innerHTML = Object.entries(fields)
+          .map(([k, v]) => {
+            const valStr = Array.isArray(v) ? v.map((x) => `<code>${esc(x)}</code>`).join(" · ") : esc(v);
+            return `<div style="margin-bottom:4px;"><strong>${esc(k)}:</strong> ${valStr}</div>`;
+          })
+          .join("");
+      }
+      const preEl = document.getElementById("trp-template-json");
+      if (preEl) preEl.textContent = JSON.stringify(example, null, 2);
+      openM("trp-template-modal");
+    } catch (err) {
+      toast(err.message, "danger");
+    }
+  }
+
+  function openImportModal(preselectTripId = null) {
+    document.getElementById("trp-import-form")?.reset();
+    const sel = document.getElementById("trp-import-target");
+    if (sel) {
+      sel.innerHTML =
+        `<option value="">Criar nova / Mesclar pelo título no JSON</option>` +
+        trpState.trips
+          .map((t) => `<option value="${t.id}">Mesclar em: ${esc(t.title)}</option>`)
+          .join("");
+      sel.value = preselectTripId ? String(preselectTripId) : "";
+    }
+    openM("trp-import-modal");
+    setTimeout(() => document.getElementById("trp-import-text")?.focus(), 40);
+  }
+
+  // ==================== CARREGAMENTO ====================
 
   async function loadTrips(preferredId = null) {
     try {
@@ -197,7 +418,7 @@
     });
 
     if (!filtered.length) {
-      listEl.innerHTML = `<p class="muted small">Nenhuma viagem encontrada. Clique em <strong>+ Nova Viagem</strong>.</p>`;
+      listEl.innerHTML = `<p class="muted small">Nenhuma viagem encontrada. Clique em <strong>+ Nova Viagem</strong> ou <strong>Importar JSON</strong>.</p>`;
       return;
     }
 
@@ -238,7 +459,7 @@
     const t = getSelectedTrip();
 
     if (!t) {
-      panel.innerHTML = `<p class="muted small" style="padding:16px 4px;">Selecione uma viagem à esquerda ou clique em <strong>+ Nova Viagem</strong> para começar seu roteiro.</p>`;
+      panel.innerHTML = `<p class="muted small" style="padding:16px 4px;">Selecione uma viagem à esquerda, clique em <strong>+ Nova Viagem</strong> ou use <strong>Importar JSON</strong> para começar seu roteiro.</p>`;
       return;
     }
 
@@ -279,6 +500,9 @@
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-chip" data-trp-export="json" title="Baixar backup estruturado em JSON">Exportar JSON</button>
+          <button type="button" class="btn-chip" data-trp-export="md" title="Baixar roteiro em Markdown">Exportar MD</button>
+          <button type="button" class="btn-chip" data-trp-import-into="${t.id}" title="Importar mais itens nesta viagem">+ Importar aqui</button>
           <button type="button" class="btn-secondary" data-trp-edit="${t.id}">Editar Viagem</button>
           <button type="button" class="btn-delete" data-trp-del="${t.id}">Excluir</button>
         </div>
@@ -809,6 +1033,21 @@
   });
 
   document.addEventListener("click", async (e) => {
+    const expBtn = e.target.closest("[data-trp-export]");
+    if (expBtn) {
+      const t = getSelectedTrip();
+      if (t) {
+        window.location.href = `/api/trips/${t.id}/export?fmt=${expBtn.dataset.trpExport}`;
+      }
+      return;
+    }
+
+    const impInto = e.target.closest("[data-trp-import-into]");
+    if (impInto) {
+      openImportModal(Number(impInto.dataset.trpImportInto));
+      return;
+    }
+
     const selCard = e.target.closest("[data-trp-select]");
     if (selCard) {
       trpState.selectedId = Number(selCard.dataset.trpSelect);
@@ -1232,5 +1471,6 @@
     }
   });
 
+  mountImportExportUI();
   loadTrips();
 })();
