@@ -1471,6 +1471,12 @@
     }
   });
 
+    let tripsLoaded = false;
   mountImportExportUI();
-  loadTrips();
+  window.addEventListener("atlas:view-changed", (e) => {
+    if (e.detail?.viewId === "trips-view" && !tripsLoaded) {
+      tripsLoaded = true;
+      loadTrips();
+    }
+  });
 })();
