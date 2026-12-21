@@ -33,6 +33,11 @@
     debtStatusFilter: "all", // all, open, settled
     isSelfNotifying: false,
   };
+    window.addEventListener("atlas:data-changed", () => {
+    if (peopleLoaded && !pplState.isSelfNotifying) {
+      loadPeople();
+    }
+  });
 
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const fmtMoney = (v) => brl.format(Number(v || 0));
@@ -312,7 +317,7 @@
 
   // ==================== CARREGAMENTO ====================
 
-  async function loadPeople() {
+  async function () {
     const params = new URLSearchParams();
     const q = document.getElementById("ppl-search")?.value?.trim();
     const rel = document.getElementById("ppl-filter-rel")?.value;
@@ -1751,5 +1756,13 @@
 
   ensureDebtKpiAndModals();
   bindDebtModalEvents();
-  loadPeople();
+    ensureDebtKpiAndModals();
+  bindDebtModalEvents();
+  window.addEventListener("atlas:view-changed", (e) => {
+    if (e.detail?.viewId === "people-view" && !peopleLoaded) {
+      peopleLoaded = true;
+      loadPeople();
+    }
+  });
+
 })();
