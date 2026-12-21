@@ -58,12 +58,21 @@ def _build_engine():
         ssl_ctx.check_hostname = False
         ssl_ctx.verify_mode = ssl.CERT_NONE
         connect_args = {"ssl_context": ssl_ctx}
+    elif driver == "psycopg":
+        connect_args = {"sslmode": "require", "prepare_threshold": None}
     else:
         connect_args = {"sslmode": "require"}
 
     if IS_VERCEL:
         return create_engine(clean_url, connect_args=connect_args, poolclass=NullPool)
-    return create_engine(clean_url, connect_args=connect_args, pool_pre_ping=True)
+    return create_engine(
+        clean_url,
+        connect_args=connect_args,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=5,
+        pool_timeout=30,
+    )
 
 
 engine = _build_engine()
