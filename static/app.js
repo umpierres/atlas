@@ -2078,3 +2078,77 @@ document.getElementById("cycle-range-form").addEventListener("submit", async (e)
 // ==================== INICIALIZAÇÃO ====================
 
 refreshAll();
+
+// ==================== MOBILE DRAWER & BOTÃO SAIR ====================
+
+(() => {
+  const sidebar = document.querySelector(".sidebar");
+  const shell = document.querySelector(".app-shell");
+  if (!sidebar || !shell) return;
+
+  // Botão fechar (×) dentro da brand no mobile
+  const brand = sidebar.querySelector(".sidebar-brand");
+  if (brand && !brand.querySelector(".sidebar-close-btn")) {
+    const leftWrap = document.createElement("div");
+    leftWrap.className = "sidebar-brand-left";
+    while (brand.firstChild) leftWrap.appendChild(brand.firstChild);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "sidebar-close-btn";
+    closeBtn.setAttribute("aria-label", "Fechar menu");
+    closeBtn.innerHTML = "&times;";
+    brand.appendChild(leftWrap);
+    brand.appendChild(closeBtn);
+  }
+
+  // Botão Sair no rodapé da sidebar
+  if (!sidebar.querySelector(".sidebar-logout")) {
+    const logoutLink = document.createElement("a");
+    logoutLink.href = "/logout";
+    logoutLink.className = "nav-item sidebar-logout";
+    logoutLink.innerHTML = `
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span>Sair</span>
+    `;
+    sidebar.appendChild(logoutLink);
+  }
+
+  // Barra superior mobile
+  const topbar = document.createElement("div");
+  topbar.className = "mobile-topbar";
+  topbar.innerHTML = `
+    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-open" aria-label="Abrir menu">
+        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="brand-mark" style="width:28px; height:28px; font-size:0.85rem;">A</div>
+      <span class="mobile-topbar-title" id="mobile-current-title">Calendário &amp; Visão Geral</span>
+    </div>
+  `;
+  shell.insertBefore(topbar, shell.firstChild);
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "mobile-sidebar-backdrop";
+  document.body.appendChild(backdrop);
+
+  const setDrawer = (open) => {
+    sidebar.classList.toggle("open", open);
+    backdrop.classList.toggle("open", open);
+    document.body.style.overflow = open ? "hidden" : "";
+  };
+
+  topbar.querySelector("#mobile-menu-open")?.addEventListener("click", () => setDrawer(true));
+  sidebar.querySelector(".sidebar-close-btn")?.addEventListener("click", () => setDrawer(false));
+  backdrop.addEventListener("click", () => setDrawer(false));
+
+  sidebar.querySelectorAll(".nav-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      const lbl = item.querySelector("span")?.textContent?.trim();
+      if (lbl) {
+        const titleEl = document.getElementById("mobile-current-title");
+        if (titleEl) titleEl.textContent = lbl;
+      }
+      setDrawer(false);
+    });
+  });
+})();
