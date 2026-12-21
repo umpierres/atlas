@@ -248,6 +248,7 @@ function switchView(viewId) {
   document.querySelectorAll(".view").forEach((v) => {
     v.classList.toggle("active", v.id === viewId);
   });
+  window.dispatchEvent(new CustomEvent("atlas:view-changed", { detail: { viewId } }));
 }
 
 document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -279,31 +280,62 @@ async function loadSkinRoutineForDate() {
   }
 }
 
+async function apiGetWithRetry(url, retries = 1) {
+  try {
+    return await apiFetch(url);
+  } catch (err) {
+    if (retries > 0 && !/Erro 4\d\d/i.test(err.message)) {
+      await new Promise((r) => setTimeout(r, 400));
+      return apiGetWithRetry(url, retries - 1);
+    }
+    throw err;
+  }
+}
+
+async function runWithConcurrency(items, worker, limit = 3) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+
+  async function next() {
+    while (nextIndex < items.length) {
+      const idx = nextIndex++;
+      try {
+        results[idx] = { status: "fulfilled", value: await worker(items[idx]) };
+      } catch (reason) {
+        results[idx] = { status: "rejected", reason };
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, next));
+  return results;
+}
+
 async function refreshAll() {
   const startRange = shiftDate(todayIso, -120);
   const endRange = shiftDate(todayIso, 45);
 
   const requests = [
-    ["habits", apiFetch("/api/habits")],
-    ["habitLogs", apiFetch(`/api/habits/logs?start_date=${startRange}&end_date=${endRange}`)],
-    ["contexts", apiFetch(`/api/selfcare/context?start_date=${startRange}&end_date=${endRange}`)],
-    ["products", apiFetch("/api/selfcare/products")],
-    ["skinRoutine", apiFetch(`/api/selfcare/routine/today?target_date=${state.selectedDate}`)],
-    ["skinEntries", apiFetch("/api/selfcare/skin")],
-    ["cycleDays", apiFetch("/api/selfcare/cycle/days")],
-    ["cycleSummary", apiFetch("/api/selfcare/cycle/summary")],
-    ["hairLogs", apiFetch("/api/selfcare/hair")],
-    ["insights", apiFetch("/api/selfcare/insights")],
-    ["notes", apiFetch("/api/notes")],
-    ["pendingFinance", apiFetch("/api/finance/transactions?status_filter=pending")],
-    ["financeAccounts", apiFetch("/api/finance/accounts")],
-    ["vehicleSummary", apiFetch("/api/vehicles/summary")],
-    ["vehicleMaintenances", apiFetch("/api/vehicles/maintenances")],
-    ["vehicleDocuments", apiFetch("/api/vehicles/documents")],
-    ["peopleSummary", apiFetch("/api/people/summary")],
+    ["habits", "/api/habits"],
+    ["habitLogs", `/api/habits/logs?start_date=${startRange}&end_date=${endRange}`],
+    ["contexts", `/api/selfcare/context?start_date=${startRange}&end_date=${endRange}`],
+    ["products", "/api/selfcare/products"],
+    ["skinRoutine", `/api/selfcare/routine/today?target_date=${state.selectedDate}`],
+    ["skinEntries", "/api/selfcare/skin"],
+    ["cycleDays", "/api/selfcare/cycle/days"],
+    ["cycleSummary", "/api/selfcare/cycle/summary"],
+    ["hairLogs", "/api/selfcare/hair"],
+    ["insights", "/api/selfcare/insights"],
+    ["notes", "/api/notes"],
+    ["pendingFinance", "/api/finance/transactions?status_filter=pending"],
+    ["financeAccounts", "/api/finance/accounts"],
+    ["vehicleSummary", "/api/vehicles/summary"],
+    ["vehicleMaintenances", "/api/vehicles/maintenances"],
+    ["vehicleDocuments", "/api/vehicles/documents"],
+    ["peopleSummary", "/api/people/summary"],
   ];
 
-  const results = await Promise.allSettled(requests.map((r) => r[1]));
+  const results = await runWithConcurrency(requests, (r) => apiGetWithRetry(r[1]), 3);
   const errors = [];
 
   results.forEach((res, idx) => {
