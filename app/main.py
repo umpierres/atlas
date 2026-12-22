@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 import app.models_nexus  # noqa: F401
 import app.models_projects  # noqa: F401
 import app.models_trips  # noqa: F401
-from app.routers import finance, gym, habits, nexus, notes, people, projects, selfcare, studies, trips, vehicles
+from app.routers import finance, gym, habits, nexus, notes, people, projects, selfcare, studies, trips, vehicles, media
 
 app = FastAPI(title="Atlas — Personal Life & Knowledge Manager", version="0.4.0")
 
@@ -157,6 +157,7 @@ app.include_router(notes.router)
 app.include_router(nexus.router)
 app.include_router(trips.router)
 app.include_router(projects.router)
+app.include_router(media.router)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
